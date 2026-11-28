@@ -6,3 +6,5 @@ site/dist/
 
 demo/
 evals/
+.vercel
+.env*

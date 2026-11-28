@@ -12,10 +12,11 @@ document.addEventListener("click", async (event) => {
   try {
     await navigator.clipboard.writeText(btn.dataset.copy)
     btn.dataset.copied = ""
-    btn.textContent = "Copied"
-    setTimeout(() => { delete btn.dataset.copied; btn.textContent = "Copy" }, 1400)
+    const iconOnly = btn.classList.contains("copy-icon")
+    if (!iconOnly) btn.textContent = "[copied]"
+    setTimeout(() => { delete btn.dataset.copied; if (!iconOnly) btn.textContent = "[copy]" }, 1400)
   } catch {
-    btn.textContent = "Press ⌘C"
+    if (!btn.classList.contains("copy-icon")) btn.textContent = "[select and copy]"
   }
 })
 

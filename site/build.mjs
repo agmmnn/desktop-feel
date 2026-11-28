@@ -5,6 +5,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { execSync } from "node:child_process"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SITE = path.join(ROOT, "site")
@@ -157,7 +158,7 @@ function thumb(kind) {
   }
   const lights = kind === "window" ? "" : frame
   const base = kind === "window" ? `<rect class="t-win" x="44" y="28" width="232" height="124" rx="9"/><path class="t-line" d="M44 50h232"/>` : ""
-  return `<svg class="thumb-svg" viewBox="0 0 320 180" aria-hidden="true">${base}${lights}${parts[kind] || ""}</svg>`
+  return `<svg class="thumb-svg" viewBox="0 0 320 180" aria-hidden="true"><g class="thumb-art" transform="translate(84 46.8) scale(0.475)">${base}${lights}${parts[kind] || ""}</g></svg>`
 }
 
 // ---------- demo ----------
@@ -207,18 +208,16 @@ function demo(variant = "native") {
 </figure>`
 }
 
-// ---------- layout ----------
+// ---------- data ----------
 
 const skillsData = []
 const allRules = rulesIndex()
 
 for (const group of content.groups) for (const name of group.skills) {
   const md = read(`skills/${name}/SKILL.md`)
-  const fm = frontmatter(md)
-  const meta = content.skills[name]
   skillsData.push({
-    name, group: group.title, ...meta,
-    description: fm.description,
+    name, group: group.title, ...content.skills[name],
+    description: frontmatter(md).description,
     symptoms: tableAfter(md, "## The Symptom Table"),
     situations: tableAfter(md, "## Common situations"),
     sections: ruleSections(md),
@@ -227,30 +226,56 @@ for (const group of content.groups) for (const name of group.skills) {
 }
 const byName = Object.fromEntries(skillsData.map((s) => [s.name, s]))
 
+function lastUpdated() {
+  let date = new Date()
+  try {
+    const out = execSync("git log -1 --format=%cI", { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim()
+    if (out) date = new Date(out)
+  } catch {}
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+}
+const UPDATED = lastUpdated()
+
+// ---------- partials ----------
+
+const COPY_ICON = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`
+
 function sidebar(root, active) {
-  const groups = content.groups.map((g) => `
-    <p class="nav-group">${esc(g.title)}</p>
-    ${g.skills.map((n) => `<a class="nav-link${active === n ? " is-active" : ""}" href="${root}skills/${n}/"${active === n ? ' aria-current="page"' : ""}>${esc(byName[n].title)}</a>`).join("")}`).join("")
+  const link = (href, label, key) =>
+    `<a class="nav-link${active === key ? " is-active" : ""}" href="${href}"${active === key ? ' aria-current="page"' : ""}>${esc(label)}</a>`
   return `
   <aside class="sidebar" id="sidebar">
     <nav aria-label="Skills">
-      <p class="nav-group">Get started</p>
-      <a class="nav-link${active === "home" ? " is-active" : ""}" href="${root}"${active === "home" ? ' aria-current="page"' : ""}>Overview</a>
-      <a class="nav-link${active === "rules" ? " is-active" : ""}" href="${root}rules/"${active === "rules" ? ' aria-current="page"' : ""}>All rules</a>
-      ${groups}
+      <div class="nav-section"><p class="nav-group">Get started</p>${link(root, "Overview", "home")}${link(`${root}rules/`, "All rules", "rules")}</div>
+      ${content.groups.map((g) => `<div class="nav-section"><p class="nav-group">${esc(g.title)}</p>${g.skills.map((n) => link(`${root}skills/${n}/`, byName[n].title, n)).join("")}</div>`).join("")}
     </nav>
   </aside>`
 }
 
 function searchIndex(root) {
   return JSON.stringify([
-    ...skillsData.map((s) => ({ t: s.title, d: s.tagline, k: "Skill", u: `${root}skills/${s.name}/` })),
+    ...skillsData.map((s) => ({ t: s.title, d: s.short, k: "Skill", u: `${root}skills/${s.name}/` })),
     ...allRules.map((r) => ({ t: `${r.id} ${r.rule}`, d: byName[r.skill].title, k: "Rule", u: `${root}skills/${r.skill}/#${r.id.toLowerCase()}` })),
   ]).replace(/</g, "\\u003c")
 }
 
+const installBlock = (cmd) =>
+  `<div class="install"><code><span class="prompt" aria-hidden="true">$</span>${esc(cmd)}</code><button type="button" class="copy" data-copy="${esc(cmd)}" aria-label="Copy install command">[copy]</button></div>`
+
+const card = (s, root) => `
+  <a class="card" href="${root}skills/${s.name}/">
+    <span class="thumb">${thumb(s.thumb)}</span>
+    <span class="card-body"><span class="card-title">${esc(s.title)}</span><span class="card-text">${esc(s.tagline)}</span></span>
+  </a>`
+
+const pairItem = (s, root) => `
+  <a class="pair" href="${root}skills/${s.name}/">
+    <span class="thumb thumb-xs">${thumb(s.thumb)}</span>
+    <span><span class="pair-title">${esc(s.title)}</span><span class="pair-text">${esc(s.short)}</span></span>
+  </a>`
+
 function page({ title, description, root, active, body }) {
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -259,29 +284,34 @@ function page({ title, description, root, active, body }) {
 <meta name="description" content="${esc(description)}">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem("df-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="${root}assets/style.css">
 <link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="${root}" aria-label="desktop-feel home"><img src="${root}assets/icon.svg" alt="" width="28" height="28"><span>desktop-feel</span></a>
-  <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Skills</button>
+  <a class="brand" href="${root}" aria-label="desktop-feel overview"><img src="${root}assets/icon.svg" alt="" width="34" height="34"></a>
+  <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
   <div class="topbar-actions">
     <button class="icon-btn" type="button" id="theme-toggle" aria-label="Switch color theme">
-      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3z" fill="currentColor"/><circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3z" fill="currentColor"/><circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
-    <button class="search-btn" type="button" id="search-open"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search</span><kbd data-mod-label>⌘K</kbd></button>
-    <a class="gh-btn" href="${content.repo}">GitHub</a>
+    <button class="search-btn" type="button" id="search-open"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search</span><kbd data-mod-label>⌘K</kbd></button>
+    <a class="cta" href="${content.repo}">GitHub</a>
   </div>
 </header>
 <div class="shell">
 ${sidebar(root, active)}
 <main id="main" class="main">
+<div class="container">
 ${body.replace(/\{\{root\}\}/g, root)}
 <footer class="footer">
-  <p>desktop-feel is MIT licensed. The skill format follows <a href="https://github.com/emilkowalski/skills">Emil Kowalski's skills</a>.</p>
+  <p>MIT licensed. The skill format follows <a href="https://github.com/emilkowalski/skills">Emil Kowalski's skills</a>.</p>
 </footer>
+</div>
 </main>
 </div>
 <div class="search" id="search" hidden>
@@ -295,126 +325,128 @@ ${body.replace(/\{\{root\}\}/g, root)}
 <script src="${root}assets/app.js" defer></script>
 </body>
 </html>`
-  return html
-}
-
-function installBlock(cmd) {
-  return `<div class="install"><code><span class="prompt" aria-hidden="true">$</span> ${esc(cmd)}</code><button type="button" class="copy" data-copy="${esc(cmd)}">Copy</button></div>`
-}
-
-function card(s, root) {
-  return `
-  <a class="card" href="${root}skills/${s.name}/">
-    <span class="thumb">${thumb(s.thumb)}</span>
-    <span class="card-title">${esc(s.title)}</span>
-    <span class="card-text">${esc(s.tagline)}</span>
-  </a>`
 }
 
 // ---------- pages ----------
 
 function home() {
   const root = "./"
-  const ruleCount = allRules.length
-  const prompts = skillsData.flatMap((s) => s.prompts.slice(0, 1).map((p) => ({ p, s })))
+  const prompts = skillsData.flatMap((s) => s.prompts.map((p) => ({ text: p.replace(/^\/\S+ /, ""), s })))
+  const ticker = prompts.map(({ text, s }) => `<li>&gt; ${esc(text)} <span>→ /${esc(s.name)}</span></li>`).join("")
   const body = `
-<section class="hero">
-  <h1>Your desktop app shouldn’t feel like a website.</h1>
-  <p class="lede">Agent skills for Tauri and Electron apps. They find the small tells, like a hand cursor on every button, a window that bounces when you scroll, or “Reload” in the right-click menu, and fix them the way macOS, Windows and Linux expect.</p>
-  ${installBlock(content.install)}
-  <p class="facts">${skillsData.length} skills and ${ruleCount} rules. Every rule says whether it can be checked from code or needs a run on macOS, Windows or Linux.</p>
+<section class="hero hero-home">
+  <div class="hero-text">
+    <p class="meta">Last updated ${UPDATED}</p>
+    <h1>Skills for Desktop Apps That Feel Native</h1>
+    <p class="lede">For Tauri and Electron apps that still feel like websites. Your agent finds the small tells, like a hand cursor on every button or “Reload” in the right-click menu, and fixes them the way each OS expects.</p>
+    ${installBlock(content.install)}
+    <dl class="stats">
+      <div><dt>${skillsData.length}</dt><dd>Skills</dd></div>
+      <div><dt>${allRules.length}</dt><dd>Rules</dd></div>
+      <div><dt>3</dt><dd>Platforms</dd></div>
+    </dl>
+  </div>
+  <div class="ticker" aria-hidden="true"><ul>${ticker}${ticker}</ul></div>
 </section>
-${demo("native")}
+
 <section class="section">
-  <h2>Describe the problem, get the skill</h2>
-  <p class="section-text">No special wording. Tell your agent what you see, the way you’d tell a teammate.</p>
-  <ul class="prompt-list">
-    ${prompts.map(({ p, s }) => `<li><span class="prompt-text">${esc(p.replace(/^\/\S+ /, ""))}</span><a href="${root}skills/${s.name}/">/${esc(s.name)}</a></li>`).join("")}
-  </ul>
+  <h2>What the skills change</h2>
+  <p class="section-text">The same window, before and after. Switch to Desktop app, then hover, drag and click.</p>
+  ${demo("native")}
 </section>
+
 <section class="section" aria-labelledby="skills-heading">
-  <h2 id="skills-heading">Skills</h2>
-  <p class="section-text">In the order you’d reach for them on a real project.</p>
-  ${content.groups.map((g) => `
+  <h2 id="skills-heading">Available skills <span class="count">${skillsData.length}</span></h2>
+  <p class="section-text">Ordered in the way you’d reach for them in an actual project.</p>
+  ${content.groups.map((g, i) => `
   <div class="group">
-    <div class="group-head"><h3>${esc(g.title)}</h3><p>${esc(g.description)}</p></div>
+    <div class="group-head">
+      <p class="meta">${String(i + 1).padStart(2, "0")}</p>
+      <h3>${esc(g.title)}</h3>
+      <p>${esc(g.description)}</p>
+    </div>
     <div class="cards">${g.skills.map((n) => card(byName[n], root)).join("")}</div>
   </div>`).join("")}
 </section>`
-  return page({ title: "desktop-feel — skills for web-built desktop apps", description: "Agent skills that make Tauri and Electron apps stop feeling like websites.", root, active: "home", body })
+  return page({ title: "desktop-feel: skills for web-built desktop apps", description: "Agent skills that make Tauri and Electron apps stop feeling like websites.", root, active: "home", body })
 }
 
 function skillPage(s, i) {
   const root = "../../"
   const prev = skillsData[i - 1], next = skillsData[i + 1]
-  const fixes = s.symptoms.length ? `
-  <section class="section">
-    <h2>What it fixes</h2>
-    <ul class="fix-list">
-      ${s.symptoms.map(([problem, solution, rule]) => `<li><span class="fix-problem">${inline(problem, s.name)}</span><span class="fix-solution">${inline(solution, s.name)}</span>${rule ? `<span class="fix-rule">${inline(rule, s.name)}</span>` : ""}</li>`).join("")}
-    </ul>
-  </section>` : ""
-  const situations = s.situations.length ? `
-  <section class="section">
-    <h2>Common situations</h2>
-    <ul class="fix-list">
-      ${s.situations.map(([say, reach]) => `<li><span class="fix-problem">${inline(say, s.name)}</span><span class="fix-solution">${inline(reach, s.name)}</span></li>`).join("")}
-    </ul>
-  </section>` : ""
+  const fixes = (s.symptoms.length ? s.symptoms : s.situations).map(([problem, solution, rule]) =>
+    `<li><span class="li-strong">${inline(problem, s.name)}.</span> ${inline(solution, s.name)}${rule ? ` <span class="li-rule">${inline(rule, s.name)}</span>` : ""}</li>`).join("")
   const rules = s.rules.length ? `
-  <section class="section">
-    <h2>Rules</h2>
-    <p class="section-text">Each rule has a stable ID. Review and audit output links back to these.</p>
-    <div class="rules">
-      ${s.rules.map((r) => {
-        const sec = s.sections[r.id] || {}
-        return `
-      <article class="rule" id="${r.id.toLowerCase()}">
-        <h3><a class="rule-id" href="#${r.id.toLowerCase()}">${r.id}</a> ${inline(sec.title || r.rule, s.name)}</h3>
-        ${sec.why ? `<p>${inline(sec.why, s.name)}</p>` : `<p>${inline(r.rule, s.name)}.</p>`}
-        <dl class="rule-meta"><div><dt>Look for</dt><dd>${inline(r.detect, s.name)}</dd></div><div><dt>Verify on</dt><dd>${verifyChips(r.verify)}</dd></div></dl>
-      </article>`
-      }).join("")}
-    </div>
-  </section>` : ""
+    <section class="block">
+      <h2>Rules</h2>
+      <p class="block-text">Each rule has a stable ID. Review and audit output link back here.</p>
+      <div class="rules">
+        ${s.rules.map((r) => {
+          const sec = s.sections[r.id] || {}
+          return `
+        <article class="rule" id="${r.id.toLowerCase()}">
+          <h3><a class="rule-id" href="#${r.id.toLowerCase()}">${r.id}</a><span>${inline(sec.title || r.rule, s.name)}</span></h3>
+          <p>${inline(sec.why || `${r.rule}.`, s.name)}</p>
+          <dl class="rule-meta"><div><dt>Look for</dt><dd>${inline(r.detect, s.name)}</dd></div><div><dt>Verify on</dt><dd>${verifyChips(r.verify)}</dd></div></dl>
+        </article>`
+        }).join("")}
+      </div>
+    </section>` : ""
   const body = `
 <section class="hero hero-skill">
-  <p class="crumb"><a href="${root}">Overview</a> / ${esc(s.group)}</p>
-  <h1>${esc(s.title)}</h1>
-  <p class="lede">${esc(s.tagline)}</p>
-  ${installBlock(`${content.install} --skill ${s.name}`)}
+  <div class="hero-text">
+    <p class="meta">/${esc(s.name)}</p>
+    <h1>${esc(s.title)}</h1>
+    <p class="lede">${esc(s.tagline)}</p>
+    ${installBlock(`${content.install} --skill ${s.name}`)}
+    <p class="meta meta-after">Tauri, Electron · ${s.rules.length ? `${s.rules.length} rules` : "Router"} · Updated ${UPDATED}</p>
+  </div>
+  <div class="hero-art"><span class="thumb thumb-lg">${thumb(s.thumb)}</span></div>
 </section>
-${s.demo ? demo(s.demo) : ""}
-<section class="section about">
-  <div><h2>When to use it</h2><p>${esc(s.when)}</p></div>
-  <div><h2>Invoke with</h2><p><code class="invoke">/${esc(s.name)}</code></p></div>
-</section>
-<section class="section">
-  <h2>Pairs with</h2>
-  <div class="cards cards-small">${s.pairs.map((n) => card(byName[n], root)).join("")}</div>
-</section>
-${fixes}
-${situations}
-<section class="section">
-  <h2>Example prompts</h2>
-  <ul class="example-list">${s.prompts.map((p) => `<li><code>${esc(p)}</code><button type="button" class="copy copy-small" data-copy="${esc(p)}">Copy</button></li>`).join("")}</ul>
-</section>
-${rules}
-<p class="source"><a href="${content.repo}/blob/main/skills/${s.name}/SKILL.md">Read the full skill on GitHub</a></p>
-<nav class="pager" aria-label="Skill pages">
-  ${prev ? `<a class="pager-prev" href="${root}skills/${prev.name}/"><span>Previous</span>${esc(prev.title)}</a>` : "<span></span>"}
-  ${next ? `<a class="pager-next" href="${root}skills/${next.name}/"><span>Next</span>${esc(next.title)}</a>` : "<span></span>"}
-</nav>`
-  return page({ title: `${s.title} — desktop-feel`, description: s.tagline, root, active: s.name, body })
+
+<div class="skill-body">
+  <div class="skill-main">
+    <section class="block">
+      <h2>${s.symptoms.length ? "What it does" : "Common situations"}</h2>
+      <ul class="dash-list">${fixes}</ul>
+    </section>
+    <section class="block">
+      <h2>When to use it</h2>
+      <p class="block-text">${esc(s.when)}</p>
+    </section>
+    ${s.demo ? `<section class="block"><h2>What the skill changed</h2>${demo(s.demo)}</section>` : ""}
+    <section class="block">
+      <h2>Example prompts</h2>
+      <p class="block-text">You don’t need special wording. Describe the problem the way you’d describe it to a teammate.</p>
+      <ul class="prompts">${s.prompts.map((p) => `<li><code>${esc(p)}</code><button type="button" class="copy" data-copy="${esc(p)}" aria-label="Copy prompt">[copy]</button></li>`).join("")}</ul>
+    </section>
+    ${rules}
+    <p class="source"><a href="${content.repo}/blob/main/skills/${s.name}/SKILL.md">Read the full skill on GitHub</a></p>
+    <nav class="pager" aria-label="Skill pages">
+      ${prev ? `<a href="${root}skills/${prev.name}/"><span>Previous</span>← ${esc(prev.title)}</a>` : "<span></span>"}
+      ${next ? `<a class="pager-next" href="${root}skills/${next.name}/"><span>Next</span>${esc(next.title)} →</a>` : "<span></span>"}
+    </nav>
+  </div>
+  <aside class="skill-rail">
+    <p class="rail-label">Pairs with</p>
+    <div class="pairs">${s.pairs.map((n) => pairItem(byName[n], root)).join("")}</div>
+    <p class="rail-label rail-sep">Invoke with</p>
+    <div class="invoke"><code>/${esc(s.name)}</code><button type="button" class="copy copy-icon" data-copy="/${esc(s.name)}" aria-label="Copy /${esc(s.name)}">${COPY_ICON}</button></div>
+  </aside>
+</div>`
+  return page({ title: `/${s.name} skill · desktop-feel`, description: s.tagline, root, active: s.name, body })
 }
 
 function rulesPage() {
   const root = "../"
   const body = `
-<section class="hero hero-skill">
-  <h1>All rules</h1>
-  <p class="lede">${allRules.length} rules across ${new Set(allRules.map((r) => r.skill)).size} skills. Filter by ID, symptom or platform.</p>
-  <label class="filter"><span class="visually-hidden">Filter rules</span><input type="search" id="rule-filter" placeholder="Filter, e.g. scroll, Windows, DN-0" autocomplete="off" spellcheck="false"></label>
+<section class="hero">
+  <div class="hero-text">
+    <p class="meta">/rules</p>
+    <h1>All rules</h1>
+    <p class="lede">${allRules.length} rules across ${new Set(allRules.map((r) => r.skill)).size} skills. Each one says what to look for in code and where it can be verified.</p>
+    <label class="filter"><span class="visually-hidden">Filter rules</span><input type="search" id="rule-filter" placeholder="Filter by ID, symptom or platform" autocomplete="off" spellcheck="false"></label>
+  </div>
 </section>
 <div class="table-wrap">
 <table class="rules-table" id="rules-table">
@@ -425,7 +457,7 @@ function rulesPage() {
 </table>
 </div>
 <p class="search-empty" id="rule-empty" hidden>No rule matches that filter.</p>`
-  return page({ title: "All rules — desktop-feel", description: "Every desktop-feel rule with what to look for and where to verify it.", root, active: "rules", body })
+  return page({ title: "All rules · desktop-feel", description: "Every desktop-feel rule with what to look for and where to verify it.", root, active: "rules", body })
 }
 
 // ---------- write ----------
