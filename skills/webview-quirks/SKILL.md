@@ -17,7 +17,7 @@ Electron ships one Chromium on every OS, so the engine rules (WQ-01 to WQ-06, WQ
 
 ## Hard Rules
 
-1. **Name the engine before fixing.** Get the OS and engine (user agent from the [diagnostic snippet](../desktop-native/DIAGNOSE.md)) before changing code.
+1. **Name the engine before fixing.** Get the OS and engine (user agent from the [diagnostic snippet](DIAGNOSE.md)) before changing code.
 2. **Feature-detect, never sniff.** `@supports`, `"x" in window`, `CSS.supports()`. Platform branches only for shell-level differences, and from the shell's platform API.
 3. **Fix the cause on the engine that needs it.** A Linux-only rendering workaround must not degrade macOS and Windows.
 
@@ -66,6 +66,8 @@ When the shell handles file drops (`dragDropEnabled`, on by default), HTML5 drag
 ```json
 { "app": { "windows": [{ "dragDropEnabled": false }] } }
 ```
+
+Turning it off hands OS file drops back to the engine, which opens the dropped file in the window unless the page guards against it. Add the document-level drop guard from DN-23 at the same time.
 
 ### WQ-05 Background throttling
 

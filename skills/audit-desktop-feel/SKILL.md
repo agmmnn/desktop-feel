@@ -19,20 +19,22 @@ When this skill is first invoked without a specific question, respond only with:
 Follow [AUDIT.md](AUDIT.md) step by step. In short:
 
 1. Detect shell, framework, OS targets (Tauri bundle targets, or electron-builder / Electron Forge targets) and component library.
-2. Run every detect pattern from [RULES.md](../../RULES.md) across the codebase. Confirm each match by reading the code.
+2. Run every detect pattern from [RULES.md](RULES.md) across the codebase. Confirm each match by reading the code. A real problem that no rule covers is still a finding: write it up under the closest rule and flag it as "no matching rule" in the index.
 3. Group confirmed findings into plans: one plan per area that one agent can finish in one sitting (for example "shell CSS", "window frame on Windows", "density tokens").
-4. Write each plan with [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) to `desktop-feel-plans/NN-<slug>.md` in the project.
-5. Write `desktop-feel-plans/README.md`: the plans in priority order, one line each, with severity and the OSes each needs for verification.
+4. **Decide the order before writing anything** (see Priority), so file numbers match it.
+5. Write each plan with [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) to `desktop-feel-plans/NN-<slug>.md` in the project.
+6. Write `desktop-feel-plans/README.md` with the index layout in [AUDIT.md](AUDIT.md#6-index).
 
 ## Priority
 
-1. High-severity rules (see `review-desktop-ui`) that affect every screen.
-2. Window frame and launch — seen on every open.
-3. Integration (single instance, unsaved changes on quit) — rare but costly when it fails.
-4. Density and keyboard — seen constantly, larger change.
-5. Low-severity polish.
+Order plans by severity first, then by reach. Never by area.
 
-Within a level, cheaper plans first.
+1. **Data loss** comes first whatever its area: unsaved work lost on close, quit or update (DI-03, DI-10), jobs killed without warning.
+2. **High** severity, then **Medium**, then **Low**. A plan takes the highest severity among its findings.
+3. Within a severity, plans that affect every screen or every launch come before ones that affect a single screen.
+4. Then cheaper plans first.
+
+Severity starts from the Severity column in RULES.md. Raise or lower it for a specific finding when the context calls for it, and write the reason in the plan (for example: "DN-06 is High by default, but here the browser menu is already gone; the problem is the missing text menu, so Medium").
 
 ## Output
 

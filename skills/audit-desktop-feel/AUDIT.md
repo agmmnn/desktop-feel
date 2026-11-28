@@ -4,15 +4,15 @@
 
 Record at the top of `desktop-feel-plans/README.md`:
 
-- Shell and version: `src-tauri/Cargo.toml` (`tauri = "2.x"`), `@tauri-apps/api` version.
-- Framework and where global CSS and the root layout live (use `skills/desktop-native/RECIPES.md`).
-- Target OSes: `bundle.targets` and platform config files (`tauri.<os>.conf.json`).
+- Shell and version: Tauri (`src-tauri/Cargo.toml`, `@tauri-apps/api`) or Electron (`electron` in `package.json`, the main-process entry).
+- Framework and where global CSS and the root layout live (use [RECIPES.md](RECIPES.md)).
+- Target OSes: Tauri `bundle.targets` and `tauri.<os>.conf.json`; electron-builder or Electron Forge targets. Rules for OSes the app doesn't ship to are skipped, and the index says which.
 - Component library: shadcn (`components.json`), Radix, Base UI, other.
-- Capability files: `src-tauri/capabilities/*.json`.
+- Tauri capability files: `src-tauri/capabilities/*.json`. Electron: `contextIsolation`, `sandbox`, preload entry.
 
 ## 2. Scan
 
-For each rule in RULES.md, search for its detect pattern. Useful starting searches:
+For each rule in [RULES.md](RULES.md), search for its detect pattern. Useful starting searches:
 
 | Rules | Search |
 | --- | --- |
@@ -28,6 +28,7 @@ For each rule in RULES.md, search for its detect pattern. Useful starting search
 | DN-17 | `color-scheme` |
 | DN-18 | `onFocusChanged`, `hasFocus` |
 | DN-20–DN-22 | `allowLinkPreview`, `scrollBarStyle`, `alert(`, `confirm(`, `prompt(` |
+| DN-23 | `dragover`, `drop`, `dragDropEnabled`, `will-navigate`, `on_navigation` |
 | WC-* | `decorations`, `shadow`, `titleBarStyle`, `trafficLightPosition`, `data-tauri-drag-region`, `startDragging`, `windowEffects`, `transparent`, `minWidth`, `window-state`, `setTheme` |
 | DD-* | `h-9`, `h-10`, `text-base`, `font-family`, `rounded-xl`, `shadow`, `tabular-nums` |
 | DK-* | `metaKey`, `ctrlKey`, `Ctrl+`, `⌘`, `global-shortcut` |
@@ -43,8 +44,20 @@ Open each match. Drop false positives (a `cursor-pointer` on an external link is
 
 ## 4. Group into plans
 
-A plan is the unit one agent executes in one sitting: one area, related files, one verification pass. Prefer 4–10 plans. Never mix "edit config" and "redesign layout" in one plan.
+A plan is the unit one agent executes in one sitting: one area, related files, one verification pass. Prefer 4–10 plans. Never mix "edit config" and "redesign layout" in one plan. Note which plans depend on each other (one changes a size another one aligns to).
 
-## 5. Write
+## 5. Order, then write
 
-Use PLAN-TEMPLATE.md. A plan must be executable by an agent that has not seen this audit: exact files, exact changes, exact checks.
+Order the plans with the Priority rules in SKILL.md, then number the files in that order. Don't renumber afterwards.
+
+Use [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md). A plan must be executable by an agent that has not seen this audit: exact files, exact changes, exact checks.
+
+## 6. Index
+
+`desktop-feel-plans/README.md` has these sections, in this order:
+
+1. **Context** — the facts from step 1, plus where the rules came from and anything the skills don't cover (for example: "no ELECTRON.md, so Electron calls are marked verify").
+2. **Plans, in priority order** — a table: `# | Plan | Rules | Severity | Size | Verify on`. The Rules column lists the IDs; a finding with no matching rule says so.
+3. **Dependencies** — which plans must land before or be re-checked after another.
+4. **What passed** — rules that were checked and hold, each with the file and line that shows it. This is how the reader knows the audit looked, not just what it found.
+5. **Could not assess without running the app** — per OS.

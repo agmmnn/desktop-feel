@@ -16,6 +16,7 @@
 | Force-click opens a Safari preview | `allowLinkPreview: false` | DN-20 |
 | Thick scrollbars on Windows 11 | `scrollBarStyle: "fluentOverlay"` | DN-21 |
 | `confirm()` box looks like a browser | Native dialog with verb labels | DN-22 |
+| Dropped file replaces the whole app | Document-level drop guard | DN-23 |
 | Can't drag a frameless window | Drag region + `core:window:allow-start-dragging` | WC-02 |
 | Traffic lights don't line up | `Overlay` + `trafficLightPosition` + left padding | WC-04 |
 | Lost Snap Layouts on Windows | Keep native decorations or use a snap-layout plugin | WC-06 |

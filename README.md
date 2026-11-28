@@ -47,6 +47,8 @@ Not sure where to start? Run `/desktop-feel` and describe what feels off.
 
 Every rule has a stable ID (`DN-04`, `WC-06` …). The same ID is used in a skill's fix section, in review and audit output, in [RULES.md](RULES.md) (with the pattern that detects it), and as an anchor on the site.
 
+Each rule has a default severity (High, Medium, Low) that review and audit start from and may adjust for a specific finding, with a reason.
+
 Each rule also says how it can be verified: from the **code**, or only in the running app on **macOS**, **Windows** or **Linux**. Skills report which is which instead of claiming everything is fixed. When a rule can't be verified from code, the skill asks for the output of the [diagnostic snippet](skills/desktop-native/DIAGNOSE.md).
 
 Quick reference: [CHEATSHEET.md](CHEATSHEET.md).
@@ -56,10 +58,21 @@ Quick reference: [CHEATSHEET.md](CHEATSHEET.md).
 ```
 skills/<name>/SKILL.md    the skill, shell-agnostic
 skills/<name>/TAURI.md    Tauri-specific code, read only when src-tauri/ exists
-RULES.md                  index of every rule: ID, skill, detect pattern, verify
+RULES.md                  index of every rule: ID, detect pattern, verify, severity
+scripts/sync-shared.mjs   copies RULES.md and other shared files into the skills that need them
 CHEATSHEET.md             one table, Problem → Solution → Rule
 site/                     documentation site, generated from the files above
 ```
+
+## Contributing
+
+`npx skills add` installs each `skills/<name>/` folder on its own, so a skill can't link to the repo root or to another skill. Shared files (`RULES.md`, `RECIPES.md`, `DIAGNOSE.md`) are edited at their source and copied into the skills that use them:
+
+```bash
+node scripts/sync-shared.mjs
+```
+
+The site build fails if a copy is out of date.
 
 ## Credits
 

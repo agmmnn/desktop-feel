@@ -1,6 +1,6 @@
 ---
 name: desktop-native
-description: Make a desktop app built with web technology (Tauri, Electron, or any web frontend in a native window) stop feeling like a website. Fixes the tells — hand cursor on buttons, I-beam over labels, the whole UI turning blue on drag-select, image drag ghosts, the browser "Reload / Inspect" context menu, page zoom, ⌘R/F5 reloading the app, the window rubber-banding as a whole, blue outlines after every click, a white flash on launch, links opening inside the app, white scrollbars in dark mode, a window that looks active when it isn't, Safari link previews on force-click, thick classic scrollbars on Windows, and browser alert/confirm boxes. Use when the app "feels like a web page", when building or reviewing the shell of a Tauri or Electron app, or when the user describes one of those symptoms. Not for mobile web (use mobile-native) and not for title bars or window frames (use window-chrome).
+description: Make a desktop app built with web technology (Tauri, Electron, or any web frontend in a native window) stop feeling like a website. Fixes the tells — hand cursor on buttons, I-beam over labels, the whole UI turning blue on drag-select, image drag ghosts, the browser "Reload / Inspect" context menu, page zoom, ⌘R/F5 reloading the app, the window rubber-banding as a whole, blue outlines after every click, a white flash on launch, links opening inside the app, white scrollbars in dark mode, a window that looks active when it isn't, Safari link previews on force-click, thick classic scrollbars on Windows, browser alert/confirm boxes, and a dropped file replacing the whole UI. Use when the app "feels like a web page", when building or reviewing the shell of a Tauri or Electron app, or when the user describes one of those symptoms. Not for mobile web (use mobile-native) and not for title bars or window frames (use window-chrome).
 ---
 
 # Desktop Native
@@ -58,6 +58,7 @@ Start here. Match what the user describes, then read the matching fix.
 | Force-click on a link opens a Safari preview | Turn link previews off | DN-20 |
 | Thick classic scrollbars on Windows 11 | Fluent overlay scrollbars | DN-21 |
 | A browser-style alert or confirm box appears | Native dialogs | DN-22 |
+| Dropping a file outside the drop zone replaces the app | Document-level drop guard | DN-23 |
 
 ## The Fixes
 
@@ -316,6 +317,21 @@ const confirmed = await ask(`Delete “${project.name}”? This can't be undone.
 
 For anything richer than a sentence and two buttons (inputs, lists), use an in-app dialog component instead. Code: [TAURI.md](TAURI.md#dn-22).
 
+### DN-23 Dropping a file never navigates the window
+
+Drag a photo from Finder onto a web view and, unless something handles the drop, the engine opens the file: the window navigates to `file:///…/photo.jpg`, the whole UI is gone, and there's no back button. Native apps either accept the drop where it makes sense or ignore it. Swallow file drops at the document level, so only real drop zones act on them, and back it with the shell's navigation guard (DN-14).
+
+```ts
+for (const type of ["dragover", "drop"] as const) {
+  document.addEventListener(type, (event) => {
+    // Drop zones call preventDefault() themselves; everything else does nothing.
+    if (event.dataTransfer?.types.includes("Files") && !event.defaultPrevented) event.preventDefault()
+  })
+}
+```
+
+Register it in the bubbling phase so element handlers run first. Shell details: [TAURI.md](TAURI.md#dn-23).
+
 ## Baseline
 
 The floor for a new app. Ship it before the first component, in the global CSS file from [RECIPES.md](RECIPES.md):
@@ -365,6 +381,7 @@ Plus the shell pieces from [TAURI.md](TAURI.md): hidden-until-painted window (DN
 | Dark theme without `color-scheme` | `color-scheme` per theme |
 | `document.hasFocus()` for window focus | The shell's focus events |
 | `alert()` / `confirm()` / `prompt()` | Native message dialogs with verb labels |
+| File drops that fall through to the engine | A document-level drop guard plus the navigation guard |
 
 ## Output
 

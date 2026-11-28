@@ -6,6 +6,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { execSync } from "node:child_process"
+import { outdated } from "../scripts/sync-shared.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SITE = path.join(ROOT, "site")
@@ -75,7 +76,7 @@ function rulesIndex() {
     if (!line.startsWith("| ")) continue
     const cells = splitRow(line)
     if (!RULE_ID.test(cells[0]) || cells[0].length !== 5) continue
-    rules.push({ id: cells[0], rule: cells[1], detect: cells[2], verify: cells[3], skill: PREFIX_SKILL[cells[0].slice(0, 2)] })
+    rules.push({ id: cells[0], rule: cells[1], detect: cells[2], verify: cells[3], severity: cells[4], skill: PREFIX_SKILL[cells[0].slice(0, 2)] })
   }
   return rules
 }
@@ -164,7 +165,12 @@ function thumb(kind) {
 // ---------- data ----------
 
 const skillsData = []
+// Installed skills carry copies of shared files; a stale copy would ship wrong rules.
+const stale = outdated()
+if (stale.length) throw new Error(`Shared skill files are out of date. Run node scripts/sync-shared.mjs:\n  ${stale.join("\n  ")}`)
+
 const allRules = rulesIndex()
+for (const r of allRules) if (!["High", "Medium", "Low"].includes(r.severity)) throw new Error(`Missing severity for ${r.id} in RULES.md`)
 
 // Skill names end up in URLs and attributes unescaped; only allow folder-safe names.
 const SAFE_NAME = /^[a-z0-9-]+$/
@@ -341,7 +347,7 @@ function skillPage(s, i) {
         <article class="rule" id="${r.id.toLowerCase()}">
           <h3><a class="rule-id" href="#${r.id.toLowerCase()}">${r.id}</a><span>${inline(sec.title || r.rule, s.name)}</span></h3>
           <p>${inline(sec.why || `${r.rule}.`, s.name)}</p>
-          <dl class="rule-meta"><div><dt>Look for</dt><dd>${inline(r.detect, s.name)}</dd></div><div><dt>Verify on</dt><dd>${verifyChips(r.verify)}</dd></div></dl>
+          <dl class="rule-meta"><div><dt>Look for</dt><dd>${inline(r.detect, s.name)}</dd></div><div><dt>Verify on</dt><dd>${verifyChips(r.verify)}</dd></div><div><dt>Severity</dt><dd>${r.severity}</dd></div></dl>
         </article>`
         }).join("")}
       </div>
@@ -403,9 +409,9 @@ function rulesPage() {
 </section>
 <div class="table-wrap">
 <table class="rules-table" id="rules-table">
-  <thead><tr><th scope="col">Rule</th><th scope="col">What it checks</th><th scope="col">Look for</th><th scope="col">Verify on</th></tr></thead>
+  <thead><tr><th scope="col">Rule</th><th scope="col">What it checks</th><th scope="col">Look for</th><th scope="col">Verify on</th><th scope="col">Severity</th></tr></thead>
   <tbody>
-  ${allRules.map((r) => `<tr><td><a class="rule-id" href="${root}skills/${r.skill}/#${r.id.toLowerCase()}">${r.id}</a></td><td>${inline(r.rule, r.skill)}</td><td>${inline(r.detect, r.skill)}</td><td>${verifyChips(r.verify)}</td></tr>`).join("")}
+  ${allRules.map((r) => `<tr><td><a class="rule-id" href="${root}skills/${r.skill}/#${r.id.toLowerCase()}">${r.id}</a></td><td>${inline(r.rule, r.skill)}</td><td>${inline(r.detect, r.skill)}</td><td>${verifyChips(r.verify)}</td><td>${r.severity}</td></tr>`).join("")}
   </tbody>
 </table>
 </div>

@@ -18,12 +18,12 @@ A review skill. It does ONE thing: review UI changes in a desktop app against th
 
 You are reviewing for people who use native apps all day. A change that "works" but adds a hand cursor, a selectable toolbar, a page-level scroll or a custom title bar that drops Snap Layouts is a regression. Default to flagging.
 
-Read [STANDARDS.md](STANDARDS.md) before writing the verdict. Use [RULES.md](../../RULES.md) for the detect patterns and the owning skill's SKILL.md for the fix you recommend.
+Read [STANDARDS.md](STANDARDS.md) before writing the verdict. Use [RULES.md](RULES.md) for the detect patterns and default severity. For the fix you recommend, use the owning skill (RULES.md names it in each section heading) if it is installed; otherwise describe the fix from the rule itself.
 
 ## Process
 
 1. Get the diff (`git diff` against the base, or the files named).
-2. Detect the shell (`src-tauri/`) and framework (`package.json`).
+2. Detect the shell (`src-tauri/` for Tauri, an `electron` dependency for Electron) and framework (`package.json`).
 3. Scan the diff with every detect pattern in RULES.md. Read surrounding code for each match; a match is a lead, not a finding.
 4. Check the standards in STANDARDS.md against what the diff adds or changes.
 5. Write the verdict.
@@ -43,6 +43,6 @@ No praise section. If nothing is wrong, say "No findings" and list what you coul
 
 ## Severity
 
-- **High** — users notice in seconds or lose function: DN-01, DN-04, DN-06, DN-09, DN-13, DN-14, NM-01, WC-02, WC-06, DI-01, DI-03.
-- **Medium** — feels off: DN-03, DN-08, DN-10, DN-11, DN-12, DN-17, DN-20, DN-22, WQ-12, WQ-13, WC-04, WC-08, WC-10, WC-12, DD-01, DK-01, DK-06, DI-02, DI-07, DI-09, DI-10.
-- **Low** — polish: everything else.
+Start from the Severity column in [RULES.md](RULES.md): **High** means users notice in seconds or lose function or data, **Medium** feels off, **Low** is polish. Raise or lower it for a specific finding when the context calls for it, and say why in the Problem cell.
+
+For anything you can't confirm from the diff, ask for the output of the [diagnostic snippet](DIAGNOSE.md) on the OS in question.

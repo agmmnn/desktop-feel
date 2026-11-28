@@ -1,9 +1,10 @@
 # NN — <Plan title>
 
-**Severity:** High | Medium | Low
+**Severity:** High | Medium | Low (say why if it differs from the rule's default)
 **Rules:** DN-01, DN-02
 **Skill to load:** desktop-native
 **Estimated size:** S (≤ 5 files) | M | L
+**Depends on:** none | NN (and why)
 
 ## Why
 

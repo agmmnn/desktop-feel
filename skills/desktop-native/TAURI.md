@@ -108,6 +108,9 @@ fn external_navigation_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin
                 let _ = webview.opener().open_url(url.as_str(), None::<&str>);
                 return false;
             }
+            if url.scheme() == "file" {
+                return false; // a dropped file must not replace the app (DN-23)
+            }
             true
         })
         .build()
@@ -201,3 +204,9 @@ const confirmed = await ask("Delete “Project A”? This can't be undone.", {
 ```
 
 Needs the dialog permissions in the capability file (`dialog:default`, or `dialog:allow-message` / `dialog:allow-ask`). **Verify** the option names against the installed plugin version.
+
+## DN-23
+
+With `dragDropEnabled` on (the default), Tauri handles OS file drops itself and emits drag-drop events instead of letting the web view open the file, so the window doesn't navigate. Turning it off for HTML5 drag and drop (WQ-04) hands drops back to the engine; then the document-level guard in SKILL.md is required. The `on_navigation` guard from DN-14 is the backstop: it refuses `file://` navigations.
+
+Verify on each OS: drag an image from the file manager onto the header, the sidebar and an empty area. The app stays put; real drop zones still work.
