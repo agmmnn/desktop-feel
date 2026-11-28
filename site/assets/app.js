@@ -1,4 +1,4 @@
-// desktop-feel site: copy buttons, theme, demo switches, search, rule filter, mobile nav.
+// desktop-feel site: copy buttons, theme, search, rule filter, mobile nav.
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
@@ -35,42 +35,6 @@ themeBtn?.addEventListener("click", () => {
   const order = ["system", "dark", "light"]
   setTheme(order[(order.indexOf(currentTheme()) + 1) % order.length])
 })
-
-// --- demo ---
-for (const demo of document.querySelectorAll(".demo")) {
-  if (isMac === false) demo.dataset.os = "win"
-  const sync = () => {
-    for (const b of demo.querySelectorAll("[data-set]")) {
-      b.setAttribute("aria-checked", String(demo.dataset[b.dataset.set] === b.dataset.value))
-    }
-  }
-  sync()
-  demo.addEventListener("click", (event) => {
-    const b = event.target.closest("[data-set]")
-    if (b) { demo.dataset[b.dataset.set] = b.dataset.value; sync(); return }
-    if (event.target.closest(".win-side a")) event.preventDefault()
-    const row = event.target.closest(".win-list li")
-    if (row) select(row)
-  })
-  const list = demo.querySelector(".win-list")
-  function select(row) {
-    for (const li of list.children) { li.setAttribute("aria-selected", String(li === row)); li.tabIndex = li === row ? 0 : -1 }
-    row.focus()
-  }
-  list.addEventListener("keydown", (event) => {
-    const rows = [...list.children]
-    const i = rows.indexOf(document.activeElement)
-    const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[event.key]
-    if (next === undefined || !rows[next]) return
-    event.preventDefault()
-    select(rows[next])
-  })
-  // Desktop mode keeps the chrome's right-click menu away, but not on the selectable error text (DN-06).
-  demo.querySelector(".win").addEventListener("contextmenu", (event) => {
-    if (demo.dataset.mode !== "desktop" || event.target.closest(".win-error")) return
-    event.preventDefault()
-  })
-}
 
 // --- mobile nav ---
 const menuBtn = document.querySelector(".menu-btn")

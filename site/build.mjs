@@ -161,57 +161,16 @@ function thumb(kind) {
   return `<svg class="thumb-svg" viewBox="0 0 320 180" aria-hidden="true"><g class="thumb-art" transform="translate(84 46.8) scale(0.475)">${base}${lights}${parts[kind] || ""}</g></svg>`
 }
 
-// ---------- demo ----------
-
-const DEMO_CAPTIONS = {
-  native: "Hover the buttons, drag across the sidebar, click a row, then switch to Desktop app and try again.",
-  chrome: "Switch between macOS and Windows: the frame, the window controls and their side change, the content doesn't.",
-  density: "Same content, same components. Only the sizes change: control height, text size, padding and corner radius.",
-}
-
-function demo(variant = "native") {
-  return `
-<figure class="demo" data-mode="${variant === "chrome" ? "desktop" : "web"}" data-os="mac">
-  <div class="demo-controls">
-    <div class="seg" role="radiogroup" aria-label="Mode">
-      <button type="button" role="radio" data-set="mode" data-value="web">Website</button>
-      <button type="button" role="radio" data-set="mode" data-value="desktop">Desktop app</button>
-    </div>
-    <div class="seg" role="radiogroup" aria-label="Platform">
-      <button type="button" role="radio" data-set="os" data-value="mac">macOS</button>
-      <button type="button" role="radio" data-set="os" data-value="win">Windows</button>
-    </div>
-  </div>
-  <div class="win" aria-label="Example app window">
-    <div class="win-title">
-      <span class="win-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="win-name">Field Notes</span>
-      <span class="win-caption" aria-hidden="true"><i><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></i><i><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg></i><i class="win-close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></i></span>
-    </div>
-    <div class="win-body">
-      <nav class="win-side" aria-label="Example sidebar">
-        <a href="#" class="is-on">All notes</a><a href="#">Field trips</a><a href="#">Drafts</a><a href="#">Archive</a>
-      </nav>
-      <div class="win-main">
-        <div class="win-toolbar"><button type="button">New note</button><button type="button">Share</button><span class="win-count">4 notes</span></div>
-        <ul class="win-list" role="listbox" aria-label="Notes">
-          <li role="option" tabindex="0" aria-selected="true">Tide pools at Point Lobos<span>Mon</span></li>
-          <li role="option" tabindex="-1" aria-selected="false">Lichen survey, north slope<span>Sun</span></li>
-          <li role="option" tabindex="-1" aria-selected="false">Bird list, estuary walk<span>Fri</span></li>
-          <li role="option" tabindex="-1" aria-selected="false">Gear checklist<span>Oct 2</span></li>
-        </ul>
-        <p class="win-error">Sync failed: EACCES /Users/sam/Notes/lichen.md</p>
-      </div>
-    </div>
-  </div>
-  <figcaption>${DEMO_CAPTIONS[variant]}</figcaption>
-</figure>`
-}
-
 // ---------- data ----------
 
 const skillsData = []
 const allRules = rulesIndex()
+
+// Skill names end up in URLs and attributes unescaped; only allow folder-safe names.
+const SAFE_NAME = /^[a-z0-9-]+$/
+for (const name of [...content.groups.flatMap((g) => g.skills), ...Object.values(content.skills).flatMap((s) => s.pairs)]) {
+  if (!SAFE_NAME.test(name)) throw new Error(`Unsafe skill name in site/content.json: ${JSON.stringify(name)}`)
+}
 
 for (const group of content.groups) for (const name of group.skills) {
   const md = read(`skills/${name}/SKILL.md`)
@@ -349,11 +308,6 @@ function home() {
   <div class="ticker" aria-hidden="true"><ul>${ticker}${ticker}</ul></div>
 </section>
 
-<section class="section">
-  <h2>What the skills change</h2>
-  <p class="section-text">The same window, before and after. Switch to Desktop app, then hover, drag and click.</p>
-  ${demo("native")}
-</section>
 
 <section class="section" aria-labelledby="skills-heading">
   <h2 id="skills-heading">Available skills <span class="count">${skillsData.length}</span></h2>
@@ -414,7 +368,6 @@ function skillPage(s, i) {
       <h2>When to use it</h2>
       <p class="block-text">${esc(s.when)}</p>
     </section>
-    ${s.demo ? `<section class="block"><h2>What the skill changed</h2>${demo(s.demo)}</section>` : ""}
     <section class="block">
       <h2>Example prompts</h2>
       <p class="block-text">You don’t need special wording. Describe the problem the way you’d describe it to a teammate.</p>

@@ -74,8 +74,7 @@
         "/desktop-native right-click shows Reload and Inspect Element",
         "/desktop-native the whole window bounces when I scroll on my Mac",
         "/desktop-native users can't copy the error message in the toast"
-      ],
-      "demo": "native"
+      ]
     },
     "window-chrome": {
       "title": "Window Chrome",
@@ -91,8 +90,7 @@
         "/window-chrome I removed the title bar and now I can't drag the window",
         "/window-chrome the traffic lights don't line up with my toolbar",
         "/window-chrome Snap Layouts don't show on my maximize button"
-      ],
-      "demo": "chrome"
+      ]
     },
     "native-menus": {
       "title": "Native Menus",
@@ -138,8 +136,7 @@
       "prompts": [
         "/desktop-density everything is huge, it looks like a dashboard website",
         "/desktop-density adapt our shadcn components for the desktop app"
-      ],
-      "demo": "density"
+      ]
     },
     "desktop-keyboard": {
       "title": "Desktop Keyboard",

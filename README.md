@@ -1,4 +1,8 @@
+<a href="https://desktop-feel.vercel.app"><img src="site/assets/icon.svg" width="64" height="64" alt="desktop-feel logo"></a>
+
 # desktop-feel
+
+[desktop-feel.vercel.app](https://desktop-feel.vercel.app)
 
 Skills that make a desktop app built with web technology stop feeling like a website in a window.
 
