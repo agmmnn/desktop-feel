@@ -10,8 +10,6 @@ A web frontend inside Tauri or Electron gets a lot right for free and a handful 
 
 These skills list those tells, explain why each one gives the app away, and fix them.
 
-> Status: early draft. The rules and their CSS/JS fixes are shell-agnostic and apply to **Tauri** and **Electron**. Shell-level code (config, window, menu and plugin APIs) is written for **Tauri v2** so far; `ELECTRON.md` files are planned.
-
 ## Install
 
 ```bash
