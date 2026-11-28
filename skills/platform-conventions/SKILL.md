@@ -19,10 +19,14 @@ Get the platform from the shell (`platform()` from `@tauri-apps/plugin-os` in Ta
 
 Labels are verbs that name the action ("Save", "Delete Project"), not "OK" / "Yes", on every platform.
 
+This table is for dialogs you draw yourself (in-app HTML dialogs):
+
 ```tsx
 const buttons = [cancel, confirm]
 {isWindows ? [...buttons].reverse() : buttons}
 ```
+
+**Native dialog APIs place the buttons themselves** (Tauri's dialog plugin, Electron's `dialog.showMessageBox`). There the array order is not the screen order: macOS alerts put the first button on the right, for example. Don't flag or "fix" a native dialog by reading its array. Check the roles instead: which button is the default (`defaultId`), which one Escape picks (`cancelId`), that a destructive action isn't the default, and that labels are verbs. Confirm the actual layout in the running app.
 
 ## PC-02 Settings
 

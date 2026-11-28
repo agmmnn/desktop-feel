@@ -15,4 +15,6 @@ Rules that apply everywhere:
 
 - Put document-level listeners (DN-06, DN-08, DN-14 click handler, DN-18) in one client-only module mounted once at the root, not in pages.
 - Never touch `window`, `document` or `@tauri-apps/api` at module top level in Next.js, React Router, Start, Astro or SvelteKit. Import Tauri APIs inside effects or with `await import(...)` (WQ-07).
-- Use `isTauri()` from `@tauri-apps/api/core` when the same frontend also runs in a plain browser.
+- Gate browser-behavior guards (DN-06, DN-07, DN-08) on **production and inside the shell**, never on production alone. Find out first whether the same build also runs in a browser: a web version, a dev server opened in a browser tab, a frontend served by a local daemon.
+  - Tauri: `isTauri()` from `@tauri-apps/api/core`.
+  - Electron: expose a flag from the preload script (`contextBridge.exposeInMainWorld("desktop", { isElectron: true })`) and check `window.desktop?.isElectron`. Reuse the flag the app already has if there is one.

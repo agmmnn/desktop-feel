@@ -33,7 +33,7 @@ Electron ships one Chromium on every OS, so the engine rules (WQ-01 to WQ-06, WQ
 | API missing on macOS only | Feature-detect, polyfill | WQ-06 |
 | Build fails with "window is not defined" | No browser globals at module scope | WQ-07 |
 | API routes / image optimization missing in the build | Static bundle only | WQ-08 |
-| `tauri dev` shows a blank window | Fixed dev port | WQ-09 |
+| The dev window opens blank | The URL the shell loads is fixed | WQ-09 |
 | Dev server reloads during every Rust build | Ignore `src-tauri/target` | WQ-10 |
 | Window focus/size logic wrong | Ask the shell | WQ-11 |
 | Odd WebView2 behavior after adding browser arguments | Keep the default flags | WQ-12 |
@@ -85,9 +85,11 @@ SSG/SSR-capable frameworks (Next.js, React Router, Start, Astro, SvelteKit) prer
 
 Tauri serves files; there is no server. SSR, API routes, server actions, ISR and `next/image` optimization don't exist. Next.js needs `output: "export"` and `images.unoptimized: true`. Server logic moves to Rust commands.
 
-### WQ-09 Fixed dev port
+### WQ-09 The URL the shell loads is fixed
 
-Tauri loads `build.devUrl`. If the dev server picks another port because the default is taken, the window opens blank. Fix the port and fail instead of moving (`strictPort: true` in Vite).
+In development the shell loads one fixed URL: Tauri's `build.devUrl`, or whatever Electron's main process passes to `loadURL`. If the dev server behind that URL picks another port because the default is taken, the window opens blank. Fix that server's port and make it fail instead of moving (`strictPort: true` in Vite).
+
+This rule is only about the server the shell actually loads. Find it first: in Electron, read the `loadURL` call. A dev server the shell never opens (a web-only preview, a frontend served by a local daemon) is not a finding.
 
 ### WQ-10 Ignore the Rust build in the dev watcher
 

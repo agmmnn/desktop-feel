@@ -16,7 +16,7 @@ When this skill is first invoked without a specific question, respond only with:
 1. **Replacing the menu replaces the Edit menu.** On macOS, Cut/Copy/Paste/Select All/Undo reach the web view through the Edit menu's items. A custom menu without them silently breaks those shortcuts.
 2. **Use predefined items for standard actions.** They get the OS label, shortcut, localization and enabling for free.
 3. **One owner per shortcut.** If a menu item has an accelerator, the menu handles it; don't also listen for the key in JavaScript.
-4. **Shell code in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm in the installed version's docs, marked as verify in the output. In Electron, a missing app menu means Electron's default menu, which includes Reload and Toggle Developer Tools.
+4. **Shell code in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm against the installed version: its type definitions (`node_modules/electron/electron.d.ts`) first, then its docs. Name the version you checked, and mark anything you couldn't confirm as verify in the output. In Electron, a missing app menu means Electron's default menu, which includes Reload and Toggle Developer Tools.
 
 ## The Symptom Table
 

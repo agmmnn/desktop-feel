@@ -2,9 +2,8 @@
 
 # desktop-feel
 
-[![skills.sh](https://skills.sh/b/agmmnn/desktop-feel)](https://skills.sh/agmmnn/desktop-feel)
-
-[desktop-feel.vercel.app](https://desktop-feel.vercel.app)
+[![skills.sh](https://www.skills.sh/b/agmmnn/desktop-feel)](https://www.skills.sh/agmmnn/desktop-feel)
+[![Docs](https://img.shields.io/badge/docs-desktop--feel-000000?style=flat&logo=vercel&logoColor=white)](https://desktop-feel.vercel.app)
 
 Skills that make a desktop app built with web technology stop feeling like a website in a window.
 

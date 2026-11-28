@@ -33,5 +33,5 @@
 | Ctrl+D works on macOS too | Use the platform modifier only | DK-01 |
 | Blur is unusable on Linux | Drop or reduce blur on WebKitGTK | WQ-02 |
 | Drag-and-drop sorting dead on Windows | `dragDropEnabled: false` | WQ-04 |
-| Blank window in `tauri dev` | Fixed dev port with `strictPort` | WQ-09 |
+| Blank window in development | Fixed port for the server the shell loads | WQ-09 |
 | Dark mode ignored on Linux | `color-scheme` + in-app theme setting + shell theme | WQ-13 |

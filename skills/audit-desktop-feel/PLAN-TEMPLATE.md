@@ -3,7 +3,7 @@
 **Severity:** High | Medium | Low (say why if it differs from the rule's default)
 **Rules:** DN-01, DN-02
 **Skill to load:** desktop-native
-**Estimated size:** S (≤ 5 files) | M | L
+**Estimated size:** S | M | L (by the work, see AUDIT.md: an async quit gate is L even in three files)
 **Depends on:** none | NN (and why)
 
 ## Why

@@ -9,6 +9,8 @@ Record at the top of `desktop-feel-plans/README.md`:
 - Target OSes: Tauri `bundle.targets` and `tauri.<os>.conf.json`; electron-builder or Electron Forge targets. Rules for OSes the app doesn't ship to are skipped, and the index says which.
 - Component library: shadcn (`components.json`), Radix, Base UI, other.
 - Tauri capability files: `src-tauri/capabilities/*.json`. Electron: `contextIsolation`, `sandbox`, preload entry.
+- Where the frontend runs: only inside the shell, or also in a plain browser (a web version, a dev server, a frontend served by a local daemon). This decides how guards are gated (desktop-native Hard Rule 3).
+- How shell APIs will be checked: the installed package's type definitions (`node_modules/electron/electron.d.ts`, `@tauri-apps/api` types) and version. Every shell call a plan names is checked there or marked verify.
 
 ## 2. Scan
 
@@ -44,7 +46,22 @@ Open each match. Drop false positives (a `cursor-pointer` on an external link is
 
 ## 4. Group into plans
 
-A plan is the unit one agent executes in one sitting: one area, related files, one verification pass. Prefer 4–10 plans. Never mix "edit config" and "redesign layout" in one plan. Note which plans depend on each other (one changes a size another one aligns to).
+A plan is the unit one agent executes in one sitting: one area, related files, one verification pass. Prefer 4–10 plans. Note which plans depend on each other (one changes a size another one aligns to).
+
+- **One area per plan.** If the plan title needs "and" more than once, or it covers rules from more than two skills, split it. No "polish" or "misc" plans that collect leftovers from different areas.
+- **At most about 5 rules per plan.** More usually means two plans.
+- Never mix "edit config" and "redesign layout" in one plan.
+- Put a finding where its fix lives, not where its rule prefix is. A second-launch fix in the main process belongs with the other launch and quit work, not with window theming.
+
+**Size is about the work, not the file count:**
+
+| Size | Means |
+| --- | --- |
+| S | Declarative or local edits: CSS, config keys, removing items. No new state or messaging. |
+| M | New behavior in one layer, or a small handshake between two (for example main process and renderer). |
+| L | New flows across layers (async close or quit gates, IPC with timeouts, update UI), or a visual pass over every screen. |
+
+A three-file change that adds an async quit gate and IPC is L, not S.
 
 ## 5. Order, then write
 
@@ -56,7 +73,7 @@ Use [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md). A plan must be executable by an agent 
 
 `desktop-feel-plans/README.md` has these sections, in this order:
 
-1. **Context** — the facts from step 1, plus where the rules came from and anything the skills don't cover (for example: "no ELECTRON.md, so Electron calls are marked verify").
+1. **Context** — the facts from step 1, plus where the rules came from and anything the skills don't cover (for example: "no ELECTRON.md, so Electron calls were checked against `electron.d.ts` 45.5 and are marked verify").
 2. **Plans, in priority order** — a table: `# | Plan | Rules | Severity | Size | Verify on`. The Rules column lists the IDs; a finding with no matching rule says so.
 3. **Dependencies** — which plans must land before or be re-checked after another.
 4. **What passed** — rules that were checked and hold, each with the file and line that shows it. This is how the reader knows the audit looked, not just what it found.

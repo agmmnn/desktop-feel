@@ -25,8 +25,8 @@ Two failure modes, and the first is worse:
 ## Hard Rules
 
 1. **Every fix ships with its reason.** Apply a rule where its reason applies. `user-select: none` on a toolbar is correct; on an error message it is a defect.
-2. **Detect the shell first.** If `src-tauri/` exists, read [TAURI.md](TAURI.md) for every shell-level fix. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm in the installed version's docs, marked as verify in the output. Find the framework from `package.json` and read the matching row in [RECIPES.md](RECIPES.md) to know where global CSS and the root layout live. Don't search for other scaffolders' markers; write the fix yourself.
-3. **Production and development differ.** DevTools, reload and the browser context menu are useful in development. Guard them in production builds only, and say which build a fix affects.
+2. **Detect the shell first.** If `src-tauri/` exists, read [TAURI.md](TAURI.md) for every shell-level fix. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm against the installed version: its type definitions (`node_modules/electron/electron.d.ts`) first, then its docs. Name the version you checked, and mark anything you couldn't confirm as verify in the output. Find the framework from `package.json` and read the matching row in [RECIPES.md](RECIPES.md) to know where global CSS and the root layout live. Don't search for other scaffolders' markers; write the fix yourself.
+3. **Guard the shell, not the build.** Browser-behavior guards (context menu, reload and find keys, page zoom) run only when the page is inside the desktop shell **and** it is a production build. Many frontends also run in a plain browser (a web version, a dev server, a docs embed) where reload and right-click must keep working, and `import.meta.env.PROD` is true there too. Detect the shell (`isTauri()` in Tauri; a flag the Electron preload exposes), and say which build and which host a fix affects. Find whether the frontend also runs in a browser before writing any guard.
 4. **Gate by capability, not platform guesses.** Ask the shell (Tauri window API; Electron `BrowserWindow`, `nativeTheme`) or media queries. Never branch on user-agent strings.
 5. **Say what you could not verify.** Many rules are only confirmed in the running app on a specific OS. Report them as such; when needed, ask for the output of the [diagnostic snippet](DIAGNOSE.md).
 
@@ -152,7 +152,13 @@ function isEditable(target: EventTarget | null) {
     (target.isContentEditable || target.closest("input, textarea, [contenteditable='true']") !== null)
 }
 
-if (import.meta.env.PROD) {
+// True only inside the desktop shell, never in a plain browser.
+// Tauri: isTauri() from @tauri-apps/api/core.
+// Electron: a flag the preload script exposes, e.g. window.desktop?.isElectron.
+const inDesktopShell = () => isTauri() // or Boolean(window.desktop?.isElectron)
+const guardBrowserBehavior = import.meta.env.PROD && inDesktopShell()
+
+if (guardBrowserBehavior) {
   document.addEventListener("contextmenu", (event) => {
     if (isEditable(event.target)) return        // keep the native text menu
     if (window.getSelection()?.toString()) return // keep Copy for selected content
@@ -169,14 +175,15 @@ Where right-click should do something, build a real menu (`native-menus`), not n
 
 ### DN-08 No browser reload, print or find keys in production
 
-⌘R / F5 reloading the app throws away state and shows a blank frame — a crash, from the user's side. ⌘P printing the raw page and the browser's find bar are the same kind of leak. Guard them in production only; in development reload is useful.
+⌘R / F5 reloading the app throws away state and shows a blank frame — a crash, from the user's side. ⌘P printing the raw page and the browser's find bar are the same kind of leak. Guard them in production and inside the shell only (Hard Rule 3); in development reload is useful, and in a plain browser these keys belong to the browser.
 
 ```ts
 const BROWSER_KEYS = new Set(["r", "p", "f", "g", "u"]) // reload, print, find, find-next, view-source
+const isMac = platform() === "macos" // from the shell, see desktop-keyboard; never the user agent
 
-if (import.meta.env.PROD) {
+if (guardBrowserBehavior) { // from DN-06
   window.addEventListener("keydown", (event) => {
-    const mod = event.metaKey || event.ctrlKey
+    const mod = isMac ? event.metaKey : event.ctrlKey // platform modifier, DK-01
     if (event.key === "F5" || (mod && BROWSER_KEYS.has(event.key.toLowerCase()) && !event.defaultPrevented)) {
       event.preventDefault()
     }

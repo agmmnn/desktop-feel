@@ -28,7 +28,7 @@ Two failure modes, and the first is worse:
 2. **Keep native controls when the shell allows it.** Draw window buttons yourself only when there is no native way to get the layout, and say what is lost.
 3. **Materials come from the OS.** Vibrancy, Mica and Liquid Glass are window effects, not CSS.
 4. **Every frameless window must be draggable, resizable and maximizable** the way the OS does it.
-5. **Shell code lives in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm in the installed version's docs, marked as verify in the output. In Electron, prefer `titleBarOverlay` over HTML caption buttons on Windows and Linux.
+5. **Shell code lives in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm against the installed version: its type definitions (`node_modules/electron/electron.d.ts`) first, then its docs. Name the version you checked, and mark anything you couldn't confirm as verify in the output. In Electron, prefer `titleBarOverlay` over HTML caption buttons on Windows and Linux.
 
 ## Decision Table
 

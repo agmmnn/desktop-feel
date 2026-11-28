@@ -28,7 +28,7 @@ Two failure modes, and the first is worse:
 2. **Never lose the user's work.** Closing a window and quitting the app both pass through the same unsaved-changes check.
 3. **Ask at the moment of need.** Permissions (notifications) and opt-ins (launch at login) are requested when the user does something that needs them, never at first launch.
 4. **Foreground is the app's, background is the OS's.** When the window is focused, feedback stays in the app (toasts, inline progress). OS surfaces (notifications, badges, taskbar progress) are for when the user is elsewhere.
-5. **Shell code in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm in the installed version's docs, marked as verify in the output.
+5. **Shell code in [TAURI.md](TAURI.md).** Read it when `src-tauri/` exists. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm against the installed version: its type definitions (`node_modules/electron/electron.d.ts`) first, then its docs. Name the version you checked, and mark anything you couldn't confirm as verify in the output.
 
 ## The Symptom Table
 
@@ -69,7 +69,7 @@ Prefer autosave where the data model allows it — then there is nothing to ask.
 
 ### DI-04 Pending items on the dock/taskbar badge
 
-When the app has something waiting for the user (unread messages, items to review), show a count on the dock icon (macOS), launcher entry (Linux, where supported) or a taskbar overlay icon (Windows). Clear it when the count is zero. Only counts the user acts on — not "new things happened".
+When the app has something waiting for the user (unread messages, items to review), show a count on the dock icon (macOS), launcher entry (Linux, where supported) or a taskbar overlay icon (Windows). Clear it when the count is zero. Only counts the user acts on — not "new things happened". A failed export the user must retry counts; a finished one doesn't.
 
 ### DI-05 Long work shows on the taskbar/dock
 

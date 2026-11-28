@@ -20,7 +20,7 @@ Follow [AUDIT.md](AUDIT.md) step by step. In short:
 
 1. Detect shell, framework, OS targets (Tauri bundle targets, or electron-builder / Electron Forge targets) and component library.
 2. Run every detect pattern from [RULES.md](RULES.md) across the codebase. Confirm each match by reading the code. A real problem that no rule covers is still a finding: write it up under the closest rule and flag it as "no matching rule" in the index.
-3. Group confirmed findings into plans: one plan per area that one agent can finish in one sitting (for example "shell CSS", "window frame on Windows", "density tokens").
+3. Group confirmed findings into plans: one plan per area that one agent can finish in one sitting (for example "shell CSS", "window frame on Windows", "density tokens"), at most about 5 rules each. See [AUDIT.md](AUDIT.md#4-group-into-plans) for splitting and sizing.
 4. **Decide the order before writing anything** (see Priority), so file numbers match it.
 5. Write each plan with [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) to `desktop-feel-plans/NN-<slug>.md` in the project.
 6. Write `desktop-feel-plans/README.md` with the index layout in [AUDIT.md](AUDIT.md#6-index).
