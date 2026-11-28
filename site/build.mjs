@@ -1,0 +1,443 @@
+// Builds the desktop-feel site from the skills in this repo.
+// Usage: node site/build.mjs   → writes site/dist/
+// No dependencies. Reads skills/*/SKILL.md, RULES.md and site/content.json.
+
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const SITE = path.join(ROOT, "site")
+const OUT = path.join(SITE, "dist")
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8")
+
+const content = JSON.parse(read("site/content.json"))
+const RULE_ID = /(?:DN|WC|DD|DK|NM|PC|WQ|DI)-\d\d/
+const PREFIX_SKILL = {
+  DN: "desktop-native", WC: "window-chrome", DD: "desktop-density", DK: "desktop-keyboard",
+  NM: "native-menus", PC: "platform-conventions", WQ: "webview-quirks", DI: "desktop-integration",
+}
+
+// ---------- parsing ----------
+
+function frontmatter(md) {
+  const m = md.match(/^---\n([\s\S]*?)\n---\n/)
+  const data = {}
+  if (m) for (const line of m[1].split("\n")) {
+    const i = line.indexOf(":")
+    if (i > 0) data[line.slice(0, i).trim()] = line.slice(i + 1).trim()
+  }
+  return data
+}
+
+function splitRow(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "")
+    .split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"))
+}
+
+function tableAfter(md, heading) {
+  const lines = md.split("\n")
+  const start = lines.findIndex((l) => l.trim() === heading)
+  if (start < 0) return []
+  const rows = []
+  let inTable = false
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith("|")) { inTable = true; rows.push(splitRow(line)) }
+    else if (inTable) break
+  }
+  return rows.slice(2) // drop header + separator
+}
+
+function ruleSections(md) {
+  const lines = md.split("\n")
+  const out = {}
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(new RegExp(`^#{2,3} (${RULE_ID.source}) (.+)$`))
+    if (!m) continue
+    const para = []
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j]
+      if (/^#{1,3} /.test(l)) break
+      if (!l.trim()) { if (para.length) break; continue }
+      if (l.startsWith("```") || l.startsWith("|") || /^\d+\. |^- /.test(l)) break
+      para.push(l.trim())
+    }
+    out[m[1]] = { title: m[2], why: para.join(" ") }
+  }
+  return out
+}
+
+function rulesIndex() {
+  const md = read("RULES.md")
+  const rules = []
+  for (const line of md.split("\n")) {
+    if (!line.startsWith("| ")) continue
+    const cells = splitRow(line)
+    if (!RULE_ID.test(cells[0]) || cells[0].length !== 5) continue
+    rules.push({ id: cells[0], rule: cells[1], detect: cells[2], verify: cells[3], skill: PREFIX_SKILL[cells[0].slice(0, 2)] })
+  }
+  return rules
+}
+
+// ---------- html helpers ----------
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+function inline(md, skillName) {
+  const codes = []
+  let s = esc(md).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => {
+    const url = /^https?:/.test(href) ? href : `${content.repo}/blob/main/skills/${skillName}/${href}`.replace(/\/\.\.\//g, "/")
+    return `<a href="${url}">${text}</a>`
+  })
+  s = s.replace(new RegExp(`\\b(${RULE_ID.source})\\b`, "g"), (id) => `<a class="rid" href="{{root}}skills/${PREFIX_SKILL[id.slice(0, 2)]}/#${id.toLowerCase()}">${id}</a>`)
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`)
+}
+
+const verifyChips = (v) => v.split(/,| \+ /).map((x) => x.trim()).filter(Boolean)
+  .map((x) => `<span class="chip${x === "code" ? " chip-code" : ""}">${esc(x)}</span>`).join("")
+
+// ---------- thumbnails ----------
+
+function thumb(kind) {
+  const frame = `
+    <rect class="t-win" x="44" y="28" width="232" height="124" rx="9"/>
+    <path class="t-line" d="M44 50h232" />
+    <circle class="t-dot" cx="58" cy="39" r="3.6"/><circle class="t-dot" cx="70" cy="39" r="3.6"/><circle class="t-dot" cx="82" cy="39" r="3.6"/>`
+  const parts = {
+    router: `
+      <rect class="t-mute" x="64" y="70" width="70" height="10" rx="3"/>
+      <path class="t-acc-s" d="M140 75h24M164 75c16 0 16-16 32-16h22M164 75h54M164 75c16 0 16 16 32 16h22" fill="none"/>
+      <rect class="t-acc" x="222" y="53" width="36" height="12" rx="3"/><rect class="t-mute" x="222" y="69" width="36" height="12" rx="3"/><rect class="t-mute" x="222" y="85" width="36" height="12" rx="3"/>`,
+    cursor: `
+      <rect class="t-mute" x="64" y="68" width="96" height="9" rx="3"/><rect class="t-mute" x="64" y="84" width="72" height="9" rx="3"/>
+      <rect class="t-btn" x="64" y="106" width="58" height="22" rx="5"/>
+      <path class="t-cursor" d="M186 72v44l11-10 8 18 7-3-8-18h15z"/>`,
+    window: `
+      <circle cx="58" cy="39" r="3.6" fill="#ff5f57"/><circle cx="70" cy="39" r="3.6" fill="#febc2e"/><circle cx="82" cy="39" r="3.6" fill="#28c840"/>
+      <rect class="t-side" x="44" y="50" width="62" height="102"/>
+      <path class="t-acc-s" d="M230 39h8M248 35v8M266 35l8 8M274 35l-8 8" fill="none"/>
+      <rect class="t-mute" x="120" y="66" width="120" height="9" rx="3"/><rect class="t-mute" x="120" y="82" width="88" height="9" rx="3"/>`,
+    menu: `
+      <rect class="t-menu" x="120" y="58" width="112" height="86" rx="7"/>
+      <rect class="t-mute" x="132" y="68" width="60" height="8" rx="3"/>
+      <rect class="t-acc" x="126" y="82" width="100" height="16" rx="4"/>
+      <rect class="t-mute" x="132" y="106" width="70" height="8" rx="3"/>
+      <path class="t-line" d="M128 121h96"/>
+      <rect class="t-mute" x="132" y="128" width="52" height="8" rx="3"/>`,
+    dock: `
+      <rect class="t-mute" x="64" y="66" width="110" height="9" rx="3"/><rect class="t-mute" x="64" y="82" width="80" height="9" rx="3"/>
+      <rect class="t-menu" x="92" y="114" width="136" height="30" rx="8"/>
+      <rect class="t-btn" x="102" y="120" width="18" height="18" rx="5"/><rect class="t-acc" x="128" y="120" width="18" height="18" rx="5"/><rect class="t-btn" x="154" y="120" width="18" height="18" rx="5"/><rect class="t-btn" x="180" y="120" width="18" height="18" rx="5"/>
+      <circle cx="146" cy="120" r="6" fill="#ff453a"/>`,
+    density: `
+      <rect class="t-ghost" x="64" y="64" width="110" height="34" rx="12"/>
+      <rect class="t-ghost" x="64" y="106" width="150" height="34" rx="12"/>
+      <rect class="t-acc" x="190" y="66" width="70" height="14" rx="4"/>
+      <rect class="t-mute" x="190" y="86" width="70" height="10" rx="3"/><rect class="t-mute" x="190" y="102" width="70" height="10" rx="3"/><rect class="t-mute" x="190" y="118" width="70" height="10" rx="3"/>`,
+    keyboard: `
+      <rect class="t-key" x="96" y="72" width="54" height="54" rx="9"/><rect class="t-key" x="160" y="72" width="54" height="54" rx="9"/>
+      <text class="t-glyph" x="123" y="108" text-anchor="middle">⌘</text><text class="t-glyph" x="187" y="108" text-anchor="middle">K</text>`,
+    review: `
+      <rect class="t-mute" x="64" y="66" width="130" height="9" rx="3"/><rect class="t-mute" x="64" y="88" width="110" height="9" rx="3"/><rect class="t-mute" x="64" y="110" width="140" height="9" rx="3"/>
+      <path class="t-ok" d="M222 70l5 5 9-9" fill="none"/><path class="t-bad" d="M223 87l11 11M234 87l-11 11" fill="none"/><path class="t-ok" d="M222 114l5 5 9-9" fill="none"/>`,
+    audit: `
+      <rect class="t-mute" x="64" y="64" width="120" height="9" rx="3"/><rect class="t-mute" x="64" y="82" width="96" height="9" rx="3"/><rect class="t-mute" x="64" y="100" width="128" height="9" rx="3"/><rect class="t-mute" x="64" y="118" width="80" height="9" rx="3"/>
+      <circle class="t-acc-s" cx="214" cy="96" r="22" fill="none"/><path class="t-acc-s" d="M230 112l16 16" fill="none"/>`,
+    platforms: `
+      <rect class="t-menu" x="62" y="66" width="60" height="44" rx="6"/><circle cx="70" cy="73" r="2.4" fill="#ff5f57"/><circle cx="78" cy="73" r="2.4" fill="#febc2e"/><circle cx="86" cy="73" r="2.4" fill="#28c840"/>
+      <rect class="t-menu" x="130" y="66" width="60" height="44" rx="4"/><path class="t-line" d="M168 73h4M178 70v6M184 70l5 5M189 70l-5 5"/>
+      <rect class="t-menu" x="198" y="66" width="60" height="44" rx="6"/><circle class="t-dot" cx="248" cy="73" r="2.4"/><circle class="t-dot" cx="240" cy="73" r="2.4"/>
+      <rect class="t-mute" x="62" y="122" width="196" height="9" rx="3"/>`,
+    engines: `
+      <rect class="t-acc" x="62" y="70" width="58" height="24" rx="6"/><rect class="t-btn" x="131" y="70" width="58" height="24" rx="6"/><rect class="t-btn" x="200" y="70" width="58" height="24" rx="6"/>
+      <text class="t-tag t-tag-on" x="91" y="86" text-anchor="middle">WK</text><text class="t-tag" x="160" y="86" text-anchor="middle">WV2</text><text class="t-tag" x="229" y="86" text-anchor="middle">GTK</text>
+      <rect class="t-mute" x="62" y="108" width="196" height="9" rx="3"/><rect class="t-mute" x="62" y="124" width="150" height="9" rx="3"/>`,
+  }
+  const lights = kind === "window" ? "" : frame
+  const base = kind === "window" ? `<rect class="t-win" x="44" y="28" width="232" height="124" rx="9"/><path class="t-line" d="M44 50h232"/>` : ""
+  return `<svg class="thumb-svg" viewBox="0 0 320 180" aria-hidden="true">${base}${lights}${parts[kind] || ""}</svg>`
+}
+
+// ---------- demo ----------
+
+const DEMO_CAPTIONS = {
+  native: "Hover the buttons, drag across the sidebar, click a row, then switch to Desktop app and try again.",
+  chrome: "Switch between macOS and Windows: the frame, the window controls and their side change, the content doesn't.",
+  density: "Same content, same components. Only the sizes change: control height, text size, padding and corner radius.",
+}
+
+function demo(variant = "native") {
+  return `
+<figure class="demo" data-mode="${variant === "chrome" ? "desktop" : "web"}" data-os="mac">
+  <div class="demo-controls">
+    <div class="seg" role="radiogroup" aria-label="Mode">
+      <button type="button" role="radio" data-set="mode" data-value="web">Website</button>
+      <button type="button" role="radio" data-set="mode" data-value="desktop">Desktop app</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Platform">
+      <button type="button" role="radio" data-set="os" data-value="mac">macOS</button>
+      <button type="button" role="radio" data-set="os" data-value="win">Windows</button>
+    </div>
+  </div>
+  <div class="win" aria-label="Example app window">
+    <div class="win-title">
+      <span class="win-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="win-name">Field Notes</span>
+      <span class="win-caption" aria-hidden="true"><i><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></i><i><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg></i><i class="win-close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></i></span>
+    </div>
+    <div class="win-body">
+      <nav class="win-side" aria-label="Example sidebar">
+        <a href="#" class="is-on">All notes</a><a href="#">Field trips</a><a href="#">Drafts</a><a href="#">Archive</a>
+      </nav>
+      <div class="win-main">
+        <div class="win-toolbar"><button type="button">New note</button><button type="button">Share</button><span class="win-count">4 notes</span></div>
+        <ul class="win-list" role="listbox" aria-label="Notes">
+          <li role="option" tabindex="0" aria-selected="true">Tide pools at Point Lobos<span>Mon</span></li>
+          <li role="option" tabindex="-1" aria-selected="false">Lichen survey, north slope<span>Sun</span></li>
+          <li role="option" tabindex="-1" aria-selected="false">Bird list, estuary walk<span>Fri</span></li>
+          <li role="option" tabindex="-1" aria-selected="false">Gear checklist<span>Oct 2</span></li>
+        </ul>
+        <p class="win-error">Sync failed: EACCES /Users/sam/Notes/lichen.md</p>
+      </div>
+    </div>
+  </div>
+  <figcaption>${DEMO_CAPTIONS[variant]}</figcaption>
+</figure>`
+}
+
+// ---------- layout ----------
+
+const skillsData = []
+const allRules = rulesIndex()
+
+for (const group of content.groups) for (const name of group.skills) {
+  const md = read(`skills/${name}/SKILL.md`)
+  const fm = frontmatter(md)
+  const meta = content.skills[name]
+  skillsData.push({
+    name, group: group.title, ...meta,
+    description: fm.description,
+    symptoms: tableAfter(md, "## The Symptom Table"),
+    situations: tableAfter(md, "## Common situations"),
+    sections: ruleSections(md),
+    rules: allRules.filter((r) => r.skill === name),
+  })
+}
+const byName = Object.fromEntries(skillsData.map((s) => [s.name, s]))
+
+function sidebar(root, active) {
+  const groups = content.groups.map((g) => `
+    <p class="nav-group">${esc(g.title)}</p>
+    ${g.skills.map((n) => `<a class="nav-link${active === n ? " is-active" : ""}" href="${root}skills/${n}/"${active === n ? ' aria-current="page"' : ""}>${esc(byName[n].title)}</a>`).join("")}`).join("")
+  return `
+  <aside class="sidebar" id="sidebar">
+    <nav aria-label="Skills">
+      <p class="nav-group">Get started</p>
+      <a class="nav-link${active === "home" ? " is-active" : ""}" href="${root}"${active === "home" ? ' aria-current="page"' : ""}>Overview</a>
+      <a class="nav-link${active === "rules" ? " is-active" : ""}" href="${root}rules/"${active === "rules" ? ' aria-current="page"' : ""}>All rules</a>
+      ${groups}
+    </nav>
+  </aside>`
+}
+
+function searchIndex(root) {
+  return JSON.stringify([
+    ...skillsData.map((s) => ({ t: s.title, d: s.tagline, k: "Skill", u: `${root}skills/${s.name}/` })),
+    ...allRules.map((r) => ({ t: `${r.id} ${r.rule}`, d: byName[r.skill].title, k: "Rule", u: `${root}skills/${r.skill}/#${r.id.toLowerCase()}` })),
+  ]).replace(/</g, "\\u003c")
+}
+
+function page({ title, description, root, active, body }) {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("df-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="${root}assets/style.css">
+<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="${root}" aria-label="desktop-feel home"><img src="${root}assets/icon.svg" alt="" width="28" height="28"><span>desktop-feel</span></a>
+  <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Skills</button>
+  <div class="topbar-actions">
+    <button class="icon-btn" type="button" id="theme-toggle" aria-label="Switch color theme">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14V3z" fill="currentColor"/><circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+    <button class="search-btn" type="button" id="search-open"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Search</span><kbd data-mod-label>⌘K</kbd></button>
+    <a class="gh-btn" href="${content.repo}">GitHub</a>
+  </div>
+</header>
+<div class="shell">
+${sidebar(root, active)}
+<main id="main" class="main">
+${body.replace(/\{\{root\}\}/g, root)}
+<footer class="footer">
+  <p>desktop-feel is MIT licensed. The skill format follows <a href="https://github.com/emilkowalski/skills">Emil Kowalski's skills</a>.</p>
+</footer>
+</main>
+</div>
+<div class="search" id="search" hidden>
+  <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search skills and rules">
+    <input id="search-input" type="search" placeholder="Search skills and rules" autocomplete="off" spellcheck="false" aria-controls="search-results">
+    <ul id="search-results" role="listbox" aria-label="Results"></ul>
+    <p class="search-empty" hidden>No skill or rule matches. Try a symptom, like “cursor” or “title bar”.</p>
+  </div>
+</div>
+<script type="application/json" id="search-data">${searchIndex(root)}</script>
+<script src="${root}assets/app.js" defer></script>
+</body>
+</html>`
+  return html
+}
+
+function installBlock(cmd) {
+  return `<div class="install"><code><span class="prompt" aria-hidden="true">$</span> ${esc(cmd)}</code><button type="button" class="copy" data-copy="${esc(cmd)}">Copy</button></div>`
+}
+
+function card(s, root) {
+  return `
+  <a class="card" href="${root}skills/${s.name}/">
+    <span class="thumb">${thumb(s.thumb)}</span>
+    <span class="card-title">${esc(s.title)}</span>
+    <span class="card-text">${esc(s.tagline)}</span>
+  </a>`
+}
+
+// ---------- pages ----------
+
+function home() {
+  const root = "./"
+  const ruleCount = allRules.length
+  const prompts = skillsData.flatMap((s) => s.prompts.slice(0, 1).map((p) => ({ p, s })))
+  const body = `
+<section class="hero">
+  <h1>Your desktop app shouldn’t feel like a website.</h1>
+  <p class="lede">Agent skills for Tauri and Electron apps. They find the small tells, like a hand cursor on every button, a window that bounces when you scroll, or “Reload” in the right-click menu, and fix them the way macOS, Windows and Linux expect.</p>
+  ${installBlock(content.install)}
+  <p class="facts">${skillsData.length} skills and ${ruleCount} rules. Every rule says whether it can be checked from code or needs a run on macOS, Windows or Linux.</p>
+</section>
+${demo("native")}
+<section class="section">
+  <h2>Describe the problem, get the skill</h2>
+  <p class="section-text">No special wording. Tell your agent what you see, the way you’d tell a teammate.</p>
+  <ul class="prompt-list">
+    ${prompts.map(({ p, s }) => `<li><span class="prompt-text">${esc(p.replace(/^\/\S+ /, ""))}</span><a href="${root}skills/${s.name}/">/${esc(s.name)}</a></li>`).join("")}
+  </ul>
+</section>
+<section class="section" aria-labelledby="skills-heading">
+  <h2 id="skills-heading">Skills</h2>
+  <p class="section-text">In the order you’d reach for them on a real project.</p>
+  ${content.groups.map((g) => `
+  <div class="group">
+    <div class="group-head"><h3>${esc(g.title)}</h3><p>${esc(g.description)}</p></div>
+    <div class="cards">${g.skills.map((n) => card(byName[n], root)).join("")}</div>
+  </div>`).join("")}
+</section>`
+  return page({ title: "desktop-feel — skills for web-built desktop apps", description: "Agent skills that make Tauri and Electron apps stop feeling like websites.", root, active: "home", body })
+}
+
+function skillPage(s, i) {
+  const root = "../../"
+  const prev = skillsData[i - 1], next = skillsData[i + 1]
+  const fixes = s.symptoms.length ? `
+  <section class="section">
+    <h2>What it fixes</h2>
+    <ul class="fix-list">
+      ${s.symptoms.map(([problem, solution, rule]) => `<li><span class="fix-problem">${inline(problem, s.name)}</span><span class="fix-solution">${inline(solution, s.name)}</span>${rule ? `<span class="fix-rule">${inline(rule, s.name)}</span>` : ""}</li>`).join("")}
+    </ul>
+  </section>` : ""
+  const situations = s.situations.length ? `
+  <section class="section">
+    <h2>Common situations</h2>
+    <ul class="fix-list">
+      ${s.situations.map(([say, reach]) => `<li><span class="fix-problem">${inline(say, s.name)}</span><span class="fix-solution">${inline(reach, s.name)}</span></li>`).join("")}
+    </ul>
+  </section>` : ""
+  const rules = s.rules.length ? `
+  <section class="section">
+    <h2>Rules</h2>
+    <p class="section-text">Each rule has a stable ID. Review and audit output links back to these.</p>
+    <div class="rules">
+      ${s.rules.map((r) => {
+        const sec = s.sections[r.id] || {}
+        return `
+      <article class="rule" id="${r.id.toLowerCase()}">
+        <h3><a class="rule-id" href="#${r.id.toLowerCase()}">${r.id}</a> ${inline(sec.title || r.rule, s.name)}</h3>
+        ${sec.why ? `<p>${inline(sec.why, s.name)}</p>` : `<p>${inline(r.rule, s.name)}.</p>`}
+        <dl class="rule-meta"><div><dt>Look for</dt><dd>${inline(r.detect, s.name)}</dd></div><div><dt>Verify on</dt><dd>${verifyChips(r.verify)}</dd></div></dl>
+      </article>`
+      }).join("")}
+    </div>
+  </section>` : ""
+  const body = `
+<section class="hero hero-skill">
+  <p class="crumb"><a href="${root}">Overview</a> / ${esc(s.group)}</p>
+  <h1>${esc(s.title)}</h1>
+  <p class="lede">${esc(s.tagline)}</p>
+  ${installBlock(`${content.install} --skill ${s.name}`)}
+</section>
+${s.demo ? demo(s.demo) : ""}
+<section class="section about">
+  <div><h2>When to use it</h2><p>${esc(s.when)}</p></div>
+  <div><h2>Invoke with</h2><p><code class="invoke">/${esc(s.name)}</code></p></div>
+</section>
+<section class="section">
+  <h2>Pairs with</h2>
+  <div class="cards cards-small">${s.pairs.map((n) => card(byName[n], root)).join("")}</div>
+</section>
+${fixes}
+${situations}
+<section class="section">
+  <h2>Example prompts</h2>
+  <ul class="example-list">${s.prompts.map((p) => `<li><code>${esc(p)}</code><button type="button" class="copy copy-small" data-copy="${esc(p)}">Copy</button></li>`).join("")}</ul>
+</section>
+${rules}
+<p class="source"><a href="${content.repo}/blob/main/skills/${s.name}/SKILL.md">Read the full skill on GitHub</a></p>
+<nav class="pager" aria-label="Skill pages">
+  ${prev ? `<a class="pager-prev" href="${root}skills/${prev.name}/"><span>Previous</span>${esc(prev.title)}</a>` : "<span></span>"}
+  ${next ? `<a class="pager-next" href="${root}skills/${next.name}/"><span>Next</span>${esc(next.title)}</a>` : "<span></span>"}
+</nav>`
+  return page({ title: `${s.title} — desktop-feel`, description: s.tagline, root, active: s.name, body })
+}
+
+function rulesPage() {
+  const root = "../"
+  const body = `
+<section class="hero hero-skill">
+  <h1>All rules</h1>
+  <p class="lede">${allRules.length} rules across ${new Set(allRules.map((r) => r.skill)).size} skills. Filter by ID, symptom or platform.</p>
+  <label class="filter"><span class="visually-hidden">Filter rules</span><input type="search" id="rule-filter" placeholder="Filter, e.g. scroll, Windows, DN-0" autocomplete="off" spellcheck="false"></label>
+</section>
+<div class="table-wrap">
+<table class="rules-table" id="rules-table">
+  <thead><tr><th scope="col">Rule</th><th scope="col">What it checks</th><th scope="col">Look for</th><th scope="col">Verify on</th></tr></thead>
+  <tbody>
+  ${allRules.map((r) => `<tr><td><a class="rule-id" href="${root}skills/${r.skill}/#${r.id.toLowerCase()}">${r.id}</a></td><td>${inline(r.rule, r.skill)}</td><td>${inline(r.detect, r.skill)}</td><td>${verifyChips(r.verify)}</td></tr>`).join("")}
+  </tbody>
+</table>
+</div>
+<p class="search-empty" id="rule-empty" hidden>No rule matches that filter.</p>`
+  return page({ title: "All rules — desktop-feel", description: "Every desktop-feel rule with what to look for and where to verify it.", root, active: "rules", body })
+}
+
+// ---------- write ----------
+
+fs.rmSync(OUT, { recursive: true, force: true })
+fs.mkdirSync(path.join(OUT, "assets"), { recursive: true })
+for (const f of fs.readdirSync(path.join(SITE, "assets"))) fs.copyFileSync(path.join(SITE, "assets", f), path.join(OUT, "assets", f))
+fs.writeFileSync(path.join(OUT, "index.html"), home())
+fs.mkdirSync(path.join(OUT, "rules"), { recursive: true })
+fs.writeFileSync(path.join(OUT, "rules", "index.html"), rulesPage())
+skillsData.forEach((s, i) => {
+  fs.mkdirSync(path.join(OUT, "skills", s.name), { recursive: true })
+  fs.writeFileSync(path.join(OUT, "skills", s.name, "index.html"), skillPage(s, i))
+})
+console.log(`Built ${skillsData.length} skill pages and ${allRules.length} rules into ${path.relative(ROOT, OUT)}/`)
