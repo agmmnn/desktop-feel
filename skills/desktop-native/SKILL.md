@@ -26,7 +26,11 @@ Two failure modes, and the first is worse:
 
 1. **Every fix ships with its reason.** Apply a rule where its reason applies. `user-select: none` on a toolbar is correct; on an error message it is a defect.
 2. **Detect the shell first.** If `src-tauri/` exists, read [TAURI.md](TAURI.md) for every shell-level fix. If the project uses Electron (an `electron` dependency, a main-process file that creates `BrowserWindow`), there is no ELECTRON.md yet: apply the shell-agnostic fixes in this file, and for shell-level fixes use only Electron APIs you can confirm against the installed version: its type definitions (`node_modules/electron/electron.d.ts`) first, then its docs. Name the version you checked, and mark anything you couldn't confirm as verify in the output. Find the framework from `package.json` and read the matching row in [RECIPES.md](RECIPES.md) to know where global CSS and the root layout live. Don't search for other scaffolders' markers; write the fix yourself.
-3. **Guard the shell, not the build.** Browser-behavior guards (context menu, reload and find keys, page zoom) run only when the page is inside the desktop shell **and** it is a production build. Many frontends also run in a plain browser (a web version, a dev server, a docs embed) where reload and right-click must keep working, and `import.meta.env.PROD` is true there too. Detect the shell (`isTauri()` in Tauri; a flag the Electron preload exposes), and say which build and which host a fix affects. Find whether the frontend also runs in a browser before writing any guard.
+3. **Ask the shell, not the bundler.** Browser-behavior guards (context menu, reload and find keys, page zoom) run only when the page is **inside the desktop shell** and the **shell is a release build**. Both answers come from the shell, not from `import.meta.env.PROD`:
+   - *Inside the shell*: many frontends also run in a plain browser (a web version, a dev server, a docs embed) where reload and right-click must keep working, and `PROD` is true there too. Use `isTauri()` in Tauri, or a flag the Electron preload exposes.
+   - *Release build*: a desktop app in development often loads a **built** frontend (served from disk or by a local server) where `PROD` is already true, so a `PROD` check would take ⌘R and DevTools away from the developer. Use the shell's own flag: Electron `app.isPackaged`, exposed through the preload; Tauri's debug/release build (see [TAURI.md](TAURI.md#dn-06-dn-08)).
+
+   Find out how the app runs in development and whether the frontend also runs in a browser before writing any guard, and say which build and which host each fix affects.
 4. **Gate by capability, not platform guesses.** Ask the shell (Tauri window API; Electron `BrowserWindow`, `nativeTheme`) or media queries. Never branch on user-agent strings.
 5. **Say what you could not verify.** Many rules are only confirmed in the running app on a specific OS. Report them as such; when needed, ask for the output of the [diagnostic snippet](DIAGNOSE.md).
 
@@ -152,11 +156,12 @@ function isEditable(target: EventTarget | null) {
     (target.isContentEditable || target.closest("input, textarea, [contenteditable='true']") !== null)
 }
 
-// True only inside the desktop shell, never in a plain browser.
-// Tauri: isTauri() from @tauri-apps/api/core.
-// Electron: a flag the preload script exposes, e.g. window.desktop?.isElectron.
+// Both answers come from the shell (Hard Rule 3), never from import.meta.env.PROD.
+// Inside the shell: Tauri isTauri(); Electron a preload flag, e.g. window.desktop?.isElectron.
+// Release build:    Electron app.isPackaged via the preload; Tauri see TAURI.md.
 const inDesktopShell = () => isTauri() // or Boolean(window.desktop?.isElectron)
-const guardBrowserBehavior = import.meta.env.PROD && inDesktopShell()
+const isReleaseBuild = () => window.desktop?.isPackaged === true // or the Tauri flag
+const guardBrowserBehavior = inDesktopShell() && isReleaseBuild()
 
 if (guardBrowserBehavior) {
   document.addEventListener("contextmenu", (event) => {
@@ -175,7 +180,7 @@ Where right-click should do something, build a real menu (`native-menus`), not n
 
 ### DN-08 No browser reload, print or find keys in production
 
-⌘R / F5 reloading the app throws away state and shows a blank frame — a crash, from the user's side. ⌘P printing the raw page and the browser's find bar are the same kind of leak. Guard them in production and inside the shell only (Hard Rule 3); in development reload is useful, and in a plain browser these keys belong to the browser.
+⌘R / F5 reloading the app throws away state and shows a blank frame — a crash, from the user's side. ⌘P printing the raw page and the browser's find bar are the same kind of leak. Guard them only in a release build of the shell (Hard Rule 3). In development ⌘R is how you pick up a rebuilt frontend, and in a plain browser these keys belong to the browser. In a released app, new code arrives through the updater, not a reload.
 
 ```ts
 const BROWSER_KEYS = new Set(["r", "p", "f", "g", "u"]) // reload, print, find, find-next, view-source
@@ -371,7 +376,7 @@ img, svg { -webkit-user-drag: none; }
 .scroll-region { overflow-y: auto; overscroll-behavior: contain; }
 ```
 
-Plus the shell pieces from [TAURI.md](TAURI.md): hidden-until-painted window (DN-13), navigation guard (DN-14), production context menu and key guards (DN-06, DN-08), window focus attribute (DN-18), link previews off (DN-20), Fluent scrollbars on Windows (DN-21).
+Plus the shell pieces from [TAURI.md](TAURI.md): hidden-until-painted window (DN-13), navigation guard (DN-14), release-build context menu and key guards (DN-06, DN-08), window focus attribute (DN-18), link previews off (DN-20), Fluent scrollbars on Windows (DN-21).
 
 ## Never Ship
 
@@ -380,7 +385,7 @@ Plus the shell pieces from [TAURI.md](TAURI.md): hidden-until-painted window (DN
 | `cursor: pointer` on in-app controls | `cursor: default`; hand only for links leaving the app |
 | `user-select: none` with no selectable content | Errors, IDs, logs, code, values stay selectable |
 | Context menu blocked in text fields | Keep the native text menu in editable targets |
-| Reload/DevTools guards in development builds | Guard production only |
+| Reload/DevTools guards gated on `import.meta.env.PROD` | Gate on the shell's release flag (Electron `app.isPackaged`, Tauri release build) |
 | A page that scrolls as a whole | Fixed shell, scrolling regions |
 | `overscroll-behavior: none` on every scroller | `contain` on content regions |
 | `outline: none` with no `:focus-visible` | Keyboard focus ring |

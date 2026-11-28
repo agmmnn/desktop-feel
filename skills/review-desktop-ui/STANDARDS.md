@@ -28,7 +28,7 @@ Every change is measured against these. A violation is a finding.
 - `window` or `@tauri-apps/api` used at module top level in an SSG framework
 - `alert(` / `confirm(` / `prompt(` anywhere in app code
 - File drops with no document-level guard (a dropped file replaces the app)
-- Context menu, reload or zoom guards gated on `PROD` alone in a frontend that also runs in a browser
+- Context menu, reload or zoom guards gated on `import.meta.env.PROD` instead of the shell (Electron `app.isPackaged`, Tauri release build)
 - `requestPermission()` for notifications at startup
 - autostart `enable()` outside a settings toggle
 - `relaunch()` or `install()` from an updater without a user action

@@ -18,9 +18,9 @@ Last checked against Tauri 2.x docs: 2026-11.
 | DN-03 | Chrome is not selectable | drag-select across sidebar/toolbar highlights it; no `user-select: none` on chrome | code | Medium |
 | DN-04 | Content stays selectable | blanket `user-select: none` with no opt-in for errors, IDs, logs, table cells | code | High |
 | DN-05 | No drag ghost on images and icons | `<img>` / `<svg>` without `draggable="false"` or `-webkit-user-drag: none` | code | Low |
-| DN-06 | No browser context menu in production | no `contextmenu` handler; a handler that blocks inputs too; a guard gated on production alone when the frontend also runs in a browser | code + each OS | High |
+| DN-06 | No browser context menu in production | no `contextmenu` handler; a handler that blocks inputs too; a guard gated on `import.meta.env.PROD` instead of the shell (breaks a browser build, or takes the menu away in development) | code + each OS | High |
 | DN-07 | Page zoom is off or deliberate | `zoomHotkeysEnabled: true` without zoom UI | code | Low |
-| DN-08 | No browser reload/print/find keys in production | no keydown guard for ⌘R/F5/⌘P; Windows `browserAcceleratorKeys` unset; Electron Reload/DevTools menu roles in packaged builds; a guard gated on production alone when the frontend also runs in a browser | Windows, macOS | Medium |
+| DN-08 | No browser reload/print/find keys in production | no keydown guard for ⌘R/F5/⌘P; Windows `browserAcceleratorKeys` unset; Electron Reload/DevTools menu roles in packaged builds; a guard gated on `import.meta.env.PROD` instead of the shell's release flag | Windows, macOS | Medium |
 | DN-09 | The window never rubber-bands as a whole | page-level scroll; no `overscroll-behavior` on the root | macOS | High |
 | DN-10 | Content panels may bounce, chrome may not | inner scrollers with `overscroll-behavior: none` everywhere | macOS | Medium |
 | DN-11 | One scroll owner per region | nested `overflow: auto` on root + page; `100vh` inside a scroller | code | Medium |

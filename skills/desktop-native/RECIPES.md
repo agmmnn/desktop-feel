@@ -15,6 +15,17 @@ Rules that apply everywhere:
 
 - Put document-level listeners (DN-06, DN-08, DN-14 click handler, DN-18) in one client-only module mounted once at the root, not in pages.
 - Never touch `window`, `document` or `@tauri-apps/api` at module top level in Next.js, React Router, Start, Astro or SvelteKit. Import Tauri APIs inside effects or with `await import(...)` (WQ-07).
-- Gate browser-behavior guards (DN-06, DN-07, DN-08) on **production and inside the shell**, never on production alone. Find out first whether the same build also runs in a browser: a web version, a dev server opened in a browser tab, a frontend served by a local daemon.
+- Gate browser-behavior guards (DN-06, DN-07, DN-08) on **inside the shell and a release build of the shell**, never on `import.meta.env.PROD`. The Production check column above is the bundler's flag: right for build-time choices, wrong for these guards. Find out first how the app runs in development (dev server, or a built frontend loaded from disk or a local server) and whether the same build also runs in a browser.
   - Tauri: `isTauri()` from `@tauri-apps/api/core`.
-  - Electron: expose a flag from the preload script (`contextBridge.exposeInMainWorld("desktop", { isElectron: true })`) and check `window.desktop?.isElectron`. Reuse the flag the app already has if there is one.
+  - Electron: expose both from the preload script. `app.isPackaged` lives in the main process, so pass it through, e.g. with `additionalArguments` in `webPreferences` or a synchronous IPC call at preload time:
+
+    ```js
+    // preload.cjs
+    contextBridge.exposeInMainWorld("desktop", {
+      isElectron: true,
+      isPackaged: process.argv.includes("--app-packaged"), // main adds this arg when app.isPackaged
+    })
+    ```
+
+    **Verify** that `process.argv` is available in a sandboxed preload for your Electron version; otherwise use a synchronous IPC call. Reuse the bridge the app already has if there is one.
+  - Tauri: `isTauri()`, and the release flag from the desktop-native skill's TAURI.md (section DN-06, DN-08).

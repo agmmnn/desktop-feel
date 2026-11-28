@@ -4,6 +4,25 @@ Read when the project has `src-tauri/`. Config lives in `src-tauri/tauri.conf.js
 
 Checked against Tauri 2.x docs, 2026-11. Config keys change between minor versions; if a key is rejected, check the installed version's config reference before inventing a workaround.
 
+## DN-06, DN-08
+
+The guards need two answers from the shell: are we inside Tauri, and is this a release build.
+
+- Inside Tauri: `isTauri()` from `@tauri-apps/api/core`.
+- Release build: with `tauri dev` and a `devUrl`, the frontend comes from the dev server and `import.meta.env.PROD` is false, so the bundler flag happens to match. When development loads a built frontend instead (no `devUrl`, or `frontendDist` served in dev), it doesn't. Then hand the Rust build type to the page once, at startup:
+
+```rust
+.setup(|app| {
+    let release = !cfg!(debug_assertions);
+    if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+        let _ = window.eval(&format!("window.__APP_RELEASE__ = {release}"));
+    }
+    Ok(())
+})
+```
+
+`eval` runs after the page starts loading, so read the flag when the guards are installed (on first input is enough), not at module load. A Tauri command that returns `!cfg!(debug_assertions)` works too. **Verify** the timing in your version.
+
 ## DN-07
 
 Page zoom hotkeys are off by default. If the project turned them on, turn them off unless zoom is a feature:
@@ -22,7 +41,7 @@ On Windows, WebView2 handles browser accelerator keys (reload, print, find, zoom
 { "app": { "windows": [{ "browserAcceleratorKeys": false }] } }
 ```
 
-This affects development too; if you rely on F5 while developing on Windows, set it from a release-only config (`tauri.windows.conf.json` or a build-time override). DevTools are already disabled in release builds unless the `devtools` Cargo feature is enabled.
+This affects development too; if you rely on F5 while developing on Windows, set it only for release builds (a build-time config override), the same way the JavaScript guards follow the release flag above. DevTools are already disabled in release builds unless the `devtools` Cargo feature is enabled.
 
 Verify on Windows: press F5, Ctrl+R, Ctrl+P, Ctrl+F in a release build.
 
